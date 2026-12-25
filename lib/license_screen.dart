@@ -1,11 +1,18 @@
 // lib/license_screen.dart
+import 'dart:async';
+import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-import 'license_manager.dart';
-import 'main.dart';
+import 'package:in_app_purchase/in_app_purchase.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:provider/provider.dart';
+import 'package:share_plus/share_plus.dart';
+import 'app_state.dart';
 import 'app_theme.dart';
+import 'license_config.dart';
+import 'license_manager.dart';
 
-/// Gate widget: decides whether to show LicenseScreen or your MainScreen.
+/// Shows the app during the trial or with Pro, otherwise the license page.
 class LicenseGate extends StatefulWidget {
   final Widget child;
   const LicenseGate({super.key, required this.child});
@@ -14,38 +21,56 @@ class LicenseGate extends StatefulWidget {
   State<LicenseGate> createState() => _LicenseGateState();
 }
 
-class _LicenseGateState extends State<LicenseGate> {
+class _LicenseGateState extends State<LicenseGate> with WidgetsBindingObserver {
   final _lm = LicenseManager();
-  Future<bool>? _future;
+  Timer? _timer;
+  bool _locked = false;
 
   @override
   void initState() {
     super.initState();
-    _future = _isLicensed();
+    WidgetsBinding.instance.addObserver(this);
+    _lm.addListener(_evaluate);
+    _lm.init().then((_) => _evaluate());
+    _timer = Timer.periodic(const Duration(seconds: 30), (_) {
+      _lm.tick();
+      _evaluate();
+    });
   }
 
-  Future<bool> _isLicensed() async {
-    final info = await _lm.getCurrentLicense();
-    return info.isActive;
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && _lm.ready) {
+      _lm.sync().then((_) => _evaluate());
+    }
+  }
+
+  void _evaluate() {
+    if (!mounted || !_lm.ready) return;
+    final app = context.read<AppState>();
+    var lock = !_lm.isActive;
+    // Don't interrupt a match that is being timed.
+    if (lock && !_locked && (app.isTimerRunning || app.isInBreak)) lock = false;
+    setState(() => _locked = lock);
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    _lm.removeListener(_evaluate);
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    return FutureBuilder<bool>(
-      future: _future,
-      builder: (context, snap) {
-        if (!snap.hasData) {
-          return const Scaffold(
-            body: Center(child: CircularProgressIndicator()),
-          );
-        }
-        return snap.data! ? widget.child : const LicenseScreen();
-      },
-    );
+    if (!_lm.ready) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
+    return _locked ? const LicenseScreen() : widget.child;
   }
 }
 
-/// License activation screen
 class LicenseScreen extends StatefulWidget {
   const LicenseScreen({super.key});
 
@@ -55,174 +80,118 @@ class LicenseScreen extends StatefulWidget {
 
 class _LicenseScreenState extends State<LicenseScreen> {
   final _lm = LicenseManager();
-  final _controller = TextEditingController();
-  String _deviceCode = '';
-  bool _busy = true;
-  String? _error;
+  late Future<ProductDetails?> _offer;
 
   @override
   void initState() {
     super.initState();
-    _load();
+    _offer = _lm.offer();
   }
 
-  Future<void> _load() async {
-    final dc = await _lm.getDeviceCode();
-    setState(() {
-      _deviceCode = dc;
-      _busy = false;
-    });
-  }
-
-  Future<void> _activate() async {
-    setState(() {
-      _busy = true;
-      _error = null;
-    });
-
-    final msg = await _lm.activateWithKey(_controller.text);
-
-    if (msg == null) {
+  Future<void> _export() async {
+    try {
+      final files = await context.read<AppState>().exportAllData();
+      final dir = await getTemporaryDirectory();
+      final xFiles = <XFile>[];
+      for (final entry in files.entries) {
+        final file = File('${dir.path}/${entry.key}');
+        await file.writeAsString(entry.value);
+        xFiles.add(XFile(file.path));
+      }
+      await SharePlus.instance
+          .share(ShareParams(files: xFiles, subject: 'BadminCAB data'));
+    } catch (e) {
       if (!mounted) return;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted) return;
-        Navigator.of(context).pushReplacement(
-          MaterialPageRoute(
-            builder: (_) => LicenseGate(child: MainScreen()),
-          ),
-        );
-      });
-      return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('Export failed: $e')));
     }
-
-    setState(() {
-      _error = msg;
-      _busy = false;
-    });
   }
 
   @override
   Widget build(BuildContext context) {
-    final hintTrial =
-        'To start a 30‑day trial, enter: ${LicenseManager.kTrialKey}';
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Activate BadminCAB'),
-        // Uses AppTheme.panel via the global AppBarTheme — no override needed
-      ),
-      body: _busy
-          ? const Center(child: CircularProgressIndicator())
-          : SingleChildScrollView(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  // ── Device Code card ──────────────────────────────────────
-                  Container(
-                    decoration: BoxDecoration(
-                      // Glow border: same blue→teal treatment as court cards
-                      gradient: AppTheme.glowGradient,
-                      borderRadius: BorderRadius.circular(16),
-                      boxShadow: [
-                        BoxShadow(
-                          color: AppTheme.accent.withOpacity(0.18),
-                          blurRadius: 16,
-                          offset: const Offset(0, 4),
-                        ),
-                      ],
-                    ),
-                    padding: const EdgeInsets.all(1.5),
-                    child: Container(
-                      decoration: BoxDecoration(
-                        color: AppTheme.panel,
-                        borderRadius: BorderRadius.circular(14.5),
-                      ),
-                      padding: const EdgeInsets.all(16),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text(
-                            'Device Code',
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w800,
-                              color: AppTheme.accent,
-                              letterSpacing: 2,
-                            ),
-                          ),
-                          const SizedBox(height: 10),
-                          // Device code in accent colour — clearly visible
-                          SelectableText(
-                            _deviceCode.isEmpty ? '—' : _deviceCode,
-                            style: const TextStyle(
-                              fontFamily: 'monospace',
-                              fontSize: 22,
-                              fontWeight: FontWeight.w800,
-                              color: AppTheme.textPrimary,
-                              letterSpacing: 1.5,
-                            ),
-                          ),
-                          const SizedBox(height: 10),
-                          const Text(
-                            'Email this code to codepattarai@gmail.com to request a full license.',
-                            style: TextStyle(
-                              fontSize: 13,
-                              color: AppTheme.textMuted,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-
-                  const SizedBox(height: 20),
-
-                  // ── License key input ─────────────────────────────────────
-                  TextField(
-                    controller: _controller,
-                    textCapitalization: TextCapitalization.characters,
-                    style: const TextStyle(color: AppTheme.textPrimary),
-                    decoration: InputDecoration(
-                      labelText: 'Enter License Key',
-                      hintText:
-                          'XXXXX-XXXXX-XXXXX-XXXXX-XXXXX  or  TRIAL-2026-BADMINCAB',
-                      prefixIcon: const Icon(Icons.vpn_key,
-                          color: AppTheme.accent),
-                      errorText: _error,
-                    ),
-                  ),
-
-                  const SizedBox(height: 12),
-
-                  Text(
-                    hintTrial,
-                    style: const TextStyle(
-                        color: AppTheme.textMuted, fontSize: 13),
-                  ),
-
-                  const SizedBox(height: 20),
-
-                  // ── Activate button ───────────────────────────────────────
-                  SizedBox(
-                    height: 52,
-                    child: ElevatedButton.icon(
-                      onPressed: _busy ? null : _activate,
-                      icon: const Icon(Icons.check),
-                      label: const Text('Activate',
-                          style: TextStyle(
-                              fontSize: 16, fontWeight: FontWeight.w700)),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppTheme.action,
-                        foregroundColor: Colors.white,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
+      appBar: AppBar(title: const Text('BadminCAB Pro')),
+      body: ListenableBuilder(
+        listenable: _lm,
+        builder: (context, _) => ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            Text(_lm.statusText,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                    fontSize: 20, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 12),
+            Text(
+              _lm.isPro
+                  ? 'Thank you for supporting BadminCAB.'
+                  : 'Unlock all features with a one-time purchase.',
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: AppTheme.textMuted),
             ),
+            const SizedBox(height: 24),
+            if (!_lm.isPro) _buildBuy(),
+            if (_lm.message != null) ...[
+              const SizedBox(height: 12),
+              Text(_lm.message!, textAlign: TextAlign.center),
+            ],
+            const SizedBox(height: 12),
+            if (!_lm.isPro)
+              TextButton(
+                  onPressed: _lm.restore,
+                  child: const Text('Restore purchase')),
+            TextButton(onPressed: _export, child: const Text('Export my data')),
+            if (kDebugMode && !_lm.isPro) ...[
+              const Divider(height: 32),
+              Text(_lm.debugOfferInfo, textAlign: TextAlign.center),
+              OutlinedButton(
+                  onPressed: _lm.debugUnlock,
+                  child: const Text('TEST ONLY: simulate purchase')),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildBuy() {
+    return FutureBuilder<ProductDetails?>(
+      future: _offer,
+      builder: (context, snap) {
+        if (snap.connectionState != ConnectionState.done) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        final product = snap.data;
+        if (product == null) {
+          return Column(children: [
+            const Text(
+              'Purchase is not available yet. Please try again later.',
+              textAlign: TextAlign.center,
+            ),
+            TextButton(
+                onPressed: () => setState(() => _offer = _lm.offer()),
+                child: const Text('Try again')),
+          ]);
+        }
+        final label = switch (product.id) {
+          LicenseConfig.founderProduct => 'Founder offer',
+          LicenseConfig.introProduct => 'Introductory offer until end of 2027',
+          _ => 'Full price',
+        };
+        return Column(children: [
+          Text(label, style: const TextStyle(color: AppTheme.accent2)),
+          const SizedBox(height: 8),
+          SizedBox(
+            width: double.infinity,
+            height: 52,
+            child: ElevatedButton(
+              onPressed: () => _lm.buy(product),
+              style: ElevatedButton.styleFrom(
+                  backgroundColor: AppTheme.accent2),
+              child: Text('Unlock Pro – ${product.price}'),
+            ),
+          ),
+        ]);
+      },
     );
   }
 }

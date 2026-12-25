@@ -12,7 +12,6 @@ import 'package:shared_preferences_android/shared_preferences_android.dart' as s
 import 'package:file_picker_darwin/file_picker_darwin.dart' as file_picker_darwin;
 import 'package:path_provider_foundation/path_provider_foundation.dart' as path_provider_foundation;
 import 'package:shared_preferences_foundation/shared_preferences_foundation.dart' as shared_preferences_foundation;
-import 'package:device_info_plus/device_info_plus.dart' as device_info_plus;
 import 'package:file_picker_linux/file_picker_linux.dart' as file_picker_linux;
 import 'package:package_info_plus/package_info_plus.dart' as package_info_plus;
 import 'package:path_provider_linux/path_provider_linux.dart' as path_provider_linux;
@@ -24,7 +23,6 @@ import 'package:file_picker_darwin/file_picker_darwin.dart' as file_picker_darwi
 import 'package:path_provider_foundation/path_provider_foundation.dart' as path_provider_foundation;
 import 'package:shared_preferences_foundation/shared_preferences_foundation.dart' as shared_preferences_foundation;
 import 'package:wakelock_plus/wakelock_plus.dart' as wakelock_plus;
-import 'package:device_info_plus/device_info_plus.dart' as device_info_plus;
 import 'package:package_info_plus/package_info_plus.dart' as package_info_plus;
 import 'package:path_provider_windows/path_provider_windows.dart' as path_provider_windows;
 import 'package:shared_preferences_windows/shared_preferences_windows.dart' as shared_preferences_windows;
@@ -95,15 +93,6 @@ class _PluginRegistrant {
       }
 
     } else if (Platform.isLinux) {
-      try {
-        device_info_plus.DeviceInfoPlusLinuxPlugin.registerWith();
-      } catch (err) {
-        print(
-          '`device_info_plus` threw an error: $err. '
-          'The app may not function as expected until you remove this plugin from pubspec.yaml'
-        );
-      }
-
       try {
         file_picker_linux.FilePickerLinux.registerWith();
       } catch (err) {
@@ -205,15 +194,6 @@ class _PluginRegistrant {
       }
 
     } else if (Platform.isWindows) {
-      try {
-        device_info_plus.DeviceInfoPlusWindowsPlugin.registerWith();
-      } catch (err) {
-        print(
-          '`device_info_plus` threw an error: $err. '
-          'The app may not function as expected until you remove this plugin from pubspec.yaml'
-        );
-      }
-
       try {
         package_info_plus.PackageInfoPlusWindowsPlugin.registerWith();
       } catch (err) {

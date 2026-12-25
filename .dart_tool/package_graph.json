@@ -10,9 +10,9 @@
         "audioplayers",
         "crypto",
         "cupertino_icons",
-        "device_info_plus",
         "file_picker",
         "flutter",
+        "in_app_purchase",
         "intl",
         "path_provider",
         "provider",
@@ -65,24 +65,19 @@
       ]
     },
     {
+      "name": "in_app_purchase",
+      "version": "3.3.2",
+      "dependencies": [
+        "flutter",
+        "in_app_purchase_android",
+        "in_app_purchase_platform_interface",
+        "in_app_purchase_storekit"
+      ]
+    },
+    {
       "name": "crypto",
       "version": "3.0.8",
       "dependencies": []
-    },
-    {
-      "name": "device_info_plus",
-      "version": "13.3.0",
-      "dependencies": [
-        "device_info_plus_platform_interface",
-        "ffi",
-        "file",
-        "flutter",
-        "flutter_web_plugins",
-        "meta",
-        "web",
-        "win32",
-        "win32_registry"
-      ]
     },
     {
       "name": "cupertino_icons",
@@ -347,57 +342,32 @@
       ]
     },
     {
-      "name": "win32_registry",
-      "version": "3.0.3",
+      "name": "in_app_purchase_storekit",
+      "version": "0.4.17+1",
       "dependencies": [
         "collection",
-        "ffi",
-        "ffi_leak_tracker",
-        "meta",
-        "win32"
-      ]
-    },
-    {
-      "name": "win32",
-      "version": "6.4.0",
-      "dependencies": [
-        "ffi",
-        "ffi_leak_tracker",
+        "flutter",
+        "in_app_purchase_platform_interface",
+        "json_annotation",
         "meta"
       ]
     },
     {
-      "name": "web",
-      "version": "1.1.2",
-      "dependencies": []
-    },
-    {
-      "name": "flutter_web_plugins",
-      "version": "0.0.0",
-      "dependencies": [
-        "flutter"
-      ]
-    },
-    {
-      "name": "file",
-      "version": "7.0.1",
-      "dependencies": [
-        "meta",
-        "path"
-      ]
-    },
-    {
-      "name": "ffi",
-      "version": "2.2.0",
-      "dependencies": []
-    },
-    {
-      "name": "device_info_plus_platform_interface",
-      "version": "8.1.0",
+      "name": "in_app_purchase_platform_interface",
+      "version": "1.4.1",
       "dependencies": [
         "flutter",
-        "meta",
         "plugin_platform_interface"
+      ]
+    },
+    {
+      "name": "in_app_purchase_android",
+      "version": "0.5.5",
+      "dependencies": [
+        "collection",
+        "flutter",
+        "in_app_purchase_platform_interface",
+        "meta"
       ]
     },
     {
@@ -476,6 +446,25 @@
       ]
     },
     {
+      "name": "win32",
+      "version": "6.4.0",
+      "dependencies": [
+        "ffi",
+        "ffi_leak_tracker",
+        "meta"
+      ]
+    },
+    {
+      "name": "web",
+      "version": "1.1.2",
+      "dependencies": []
+    },
+    {
+      "name": "ffi",
+      "version": "2.2.0",
+      "dependencies": []
+    },
+    {
       "name": "url_launcher_platform_interface",
       "version": "2.3.2",
       "dependencies": [
@@ -512,6 +501,14 @@
       ]
     },
     {
+      "name": "file",
+      "version": "7.0.1",
+      "dependencies": [
+        "meta",
+        "path"
+      ]
+    },
+    {
       "name": "share_plus_platform_interface",
       "version": "7.2.0",
       "dependencies": [
@@ -522,6 +519,13 @@
         "path_provider",
         "plugin_platform_interface",
         "uuid"
+      ]
+    },
+    {
+      "name": "flutter_web_plugins",
+      "version": "0.0.0",
+      "dependencies": [
+        "flutter"
       ]
     },
     {
@@ -849,17 +853,17 @@
       ]
     },
     {
-      "name": "ffi_leak_tracker",
-      "version": "0.1.2",
-      "dependencies": [
-        "ffi"
-      ]
-    },
-    {
       "name": "plugin_platform_interface",
       "version": "2.1.8",
       "dependencies": [
         "meta"
+      ]
+    },
+    {
+      "name": "ffi_leak_tracker",
+      "version": "0.1.2",
+      "dependencies": [
+        "ffi"
       ]
     },
     {

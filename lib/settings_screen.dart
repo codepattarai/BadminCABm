@@ -80,52 +80,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
   // ── License ──────────────────────────────────────────────────────────────
 
   Future<void> _loadLicenseInfo() async {
-    try {
-      final info = await _lm.getCurrentLicense();
-      String status;
-      IconData icon;
-      Color color;
-      switch (info.type) {
-        case LicenseType.full:
-          status = 'Full License – device locked';
-          icon = Icons.verified;
-          color = Colors.green;
-          break;
-        case LicenseType.trial:
-          final expiry = info.expiry;
-          if (expiry != null && expiry.isAfter(DateTime.now())) {
-            final days = expiry.difference(DateTime.now()).inDays + 1;
-            status =
-                'Trial – $days day(s) left · expires ${DateFormat('dd MMM yyyy').format(expiry)}';
-            icon = Icons.hourglass_top;
-            color = Colors.orange;
-          } else {
-            status = 'Trial expired – please activate a full license';
-            icon = Icons.error_outline;
-            color = Colors.red;
-          }
-          break;
-        default:
-          status = 'Not activated';
-          icon = Icons.lock_outline;
-          color = Colors.red;
-      }
-      if (!mounted) return;
-      setState(() {
-        _licenseStatus = status;
-        _licIcon = icon;
-        _licIconColor = color;
-        _licLoading = false;
-      });
-    } catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _licenseStatus = 'Unable to read license';
-        _licIcon = Icons.error_outline;
-        _licIconColor = Colors.red;
-        _licLoading = false;
-      });
-    }
+    await _lm.init();
+    if (!mounted) return;
+    setState(() {
+      _licenseStatus = _lm.statusText;
+      _licIcon = _lm.isPro
+          ? Icons.verified
+          : (_lm.isActive ? Icons.hourglass_top : Icons.lock_outline);
+      _licIconColor = _lm.isPro
+          ? Colors.green
+          : (_lm.isActive ? Colors.orange : Colors.red);
+      _licLoading = false;
+    });
   }
 
   void _openLicenseManager() async {

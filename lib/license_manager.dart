@@ -1,178 +1,239 @@
-
 // lib/license_manager.dart
+import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
+import 'dart:math';
 import 'package:crypto/crypto.dart' as crypto;
-import 'package:device_info_plus/device_info_plus.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+import 'package:in_app_purchase/in_app_purchase.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'license_config.dart';
 
-enum LicenseType { none, trial, full }
-
-class LicenseInfo {
-  final LicenseType type;
-  final DateTime? expiry; // only for trial
-  final String? key;
-
-  const LicenseInfo({required this.type, this.expiry, this.key});
-
-  bool get isActive {
-    if (type == LicenseType.full) return true;
-    if (type == LicenseType.trial && expiry != null) {
-      return DateTime.now().isBefore(expiry!);
-    }
-    return false;
-  }
-}
-
-/// Centralized licensing manager
-class LicenseManager {
-  // ====== CONFIG ======
-  static const String kVendor = 'codepattarai';
-  static const String kProduct = 'BadminCAB';
-  static const String kTrialKey = 'TRIAL-2026-BADMINCAB';
-
-  /// !!! CHANGE THIS BEFORE RELEASE !!!
-  static const String kHmacSecret =
-      'BadminCAB-Oodi-Vilayadu-Paappa-2026';
-
-  // Pref keys
-  static const _pLicenseType = 'lic_type'; // 'none' | 'trial' | 'full'
-  static const _pLicenseKey = 'lic_key';
-  static const _pTrialExpiryEpoch = 'lic_trial_expiry_epoch';
-  static const _pInstallId = 'install_id'; // fallback for device code
-
-  static final LicenseManager _instance = LicenseManager._internal();
+class LicenseManager extends ChangeNotifier {
+  static final LicenseManager _instance = LicenseManager._();
   factory LicenseManager() => _instance;
-  LicenseManager._internal();
+  LicenseManager._();
 
-  // ---------------- Device Code ----------------
-  Future<String> getDeviceCode() async {
-    final id = await _getStableDeviceId();
-    // Device code = first 16 hex chars of HMAC(secret, "$id|$kProduct"), grouped 4-4-4-4
-    final raw = _hmacHex('$id|$kProduct');
-    final code16 = raw.substring(0, 16).toUpperCase();
-    return '${code16.substring(0, 4)}-'
-        '${code16.substring(4, 8)}-'
-        '${code16.substring(8, 12)}-'
-        '${code16.substring(12, 16)}';
+  static const _channel = MethodChannel('badmincab/device');
+  static const _pStart = 'lic2_start';
+  static const _pLast = 'lic2_last';
+  static const _pNumber = 'lic2_number';
+  static const _pPro = 'lic2_pro';
+  static const _productIds = {
+    LicenseConfig.founderProduct,
+    LicenseConfig.introProduct,
+    LicenseConfig.regularProduct,
+  };
+
+  late SharedPreferences _prefs;
+  String _deviceId = '';
+  int? _start;
+  int? _number;
+  int _last = 0;
+  int _offset = 0; // server time minus phone time
+  bool _synced = false;
+
+  bool ready = false;
+  bool isPro = false;
+  String? message;
+
+  Future<void>? _init;
+  Future<void> init() => _init ??= _load();
+
+  int get _now {
+    final t = DateTime.now().millisecondsSinceEpoch + _offset;
+    // Offline: never let the clock go backwards.
+    return _synced ? t : max(t, _last);
   }
 
-  Future<String> _getStableDeviceId() async {
+  Duration get trialLeft {
+    final start = _start;
+    if (start == null) return Duration.zero;
+    final end = start + LicenseConfig.trialMinutes * 60000;
+    return Duration(milliseconds: max(0, end - _now));
+  }
+
+  bool get isActive => isPro || trialLeft > Duration.zero;
+
+  Future<void> _load() async {
     try {
-      final deviceInfo = DeviceInfoPlugin();
-      if (defaultTargetPlatform == TargetPlatform.android) {
-        final a = await deviceInfo.androidInfo;
-        // Prefer ANDROID_ID if available; fallback to a combo
-        final androidId = a.id ?? a.fingerprint ?? '${a.brand}|${a.model}|${a.device}';
-        return 'android:$androidId';
-      } else if (defaultTargetPlatform == TargetPlatform.iOS) {
-        final i = await deviceInfo.iosInfo;
-        final idfv = i.identifierForVendor ?? '${i.name}|${i.model}|${i.systemVersion}';
-        return 'ios:$idfv';
-      }
-    } catch (_) {
-      // swallow
-    }
-    // Fallback: per-install UUID stored in prefs
-    final prefs = await SharedPreferences.getInstance();
-    String? installId = prefs.getString(_pInstallId);
-    if (installId == null || installId.isEmpty) {
-      installId = _uuidV4();
-      await prefs.setString(_pInstallId, installId);
-    }
-    return 'install:$installId';
-  }
+      _prefs = await SharedPreferences.getInstance();
+      _deviceId = await _readDeviceId();
+      _start = _prefs.getInt(_pStart);
+      _last = _prefs.getInt(_pLast) ?? 0;
+      _number = _prefs.getInt(_pNumber);
+      // Tied to this phone, so a restored backup can't unlock another one.
+      isPro = _prefs.getString(_pPro) == _deviceId;
 
-  // ---------------- Verification ----------------
-  /// Returns current license info (from disk).
-  Future<LicenseInfo> getCurrentLicense() async {
-    final prefs = await SharedPreferences.getInstance();
-    final t = prefs.getString(_pLicenseType) ?? 'none';
-    if (t == 'full') {
-      return LicenseInfo(type: LicenseType.full, key: prefs.getString(_pLicenseKey));
-    }
-    if (t == 'trial') {
-      final epoch = prefs.getInt(_pTrialExpiryEpoch);
-      final dt = epoch == null ? null : DateTime.fromMillisecondsSinceEpoch(epoch);
-      return LicenseInfo(
-        type: LicenseType.trial,
-        expiry: dt,
-        key: prefs.getString(_pLicenseKey),
+      InAppPurchase.instance.purchaseStream.listen(
+        _onPurchases,
+        onError: (Object e) => debugPrint('Purchase stream error: $e'),
       );
+
+      // Fresh install: ask the server first, so a reinstall stays expired.
+      if (_start == null) {
+        await sync();
+      } else {
+        unawaited(sync());
+      }
+      if (_start == null) {
+        _start = _now; // offline: provisional, corrected on the next sync
+        await _prefs.setInt(_pStart, _start!);
+      }
+      if (!isPro) unawaited(restore());
+    } catch (e) {
+      debugPrint('License load failed: $e');
     }
-    return const LicenseInfo(type: LicenseType.none);
+    ready = true;
+    notifyListeners();
   }
 
-  /// Validate & activate a key. Returns null on success or an error message.
-  Future<String?> activateWithKey(String inputKey) async {
-    final key = inputKey.trim().toUpperCase();
-
-    // Trial key?
-    if (key == kTrialKey) {
-      final prefs = await SharedPreferences.getInstance();
-      final expiry = DateTime.now().add(const Duration(days: 30));
-      await prefs.setString(_pLicenseType, 'trial');
-      await prefs.setInt(_pTrialExpiryEpoch, expiry.millisecondsSinceEpoch);
-      await prefs.setString(_pLicenseKey, key);
-      return null; // success
+  Future<String> _readDeviceId() async {
+    String? raw;
+    try {
+      raw = await _channel.invokeMethod<String>('androidId');
+    } catch (e) {
+      debugPrint('No Android ID: $e');
     }
-
-    // Full key verification
-    final deviceCode = await getDeviceCode();
-    final expected = generateFullKeyForDevice(deviceCode);
-    if (key == expected) {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setString(_pLicenseType, 'full');
-      await prefs.setInt(_pTrialExpiryEpoch, 0);
-      await prefs.setString(_pLicenseKey, key);
-      return null; // success
+    if (raw == null || raw.isEmpty) {
+      raw = _prefs.getString('lic2_fallback_id');
+      if (raw == null) {
+        raw = '${DateTime.now().microsecondsSinceEpoch}-'
+            '${Random.secure().nextInt(1 << 32)}';
+        await _prefs.setString('lic2_fallback_id', raw);
+      }
     }
-
-    return 'Invalid license key for this device.';
+    return crypto.sha256.convert(utf8.encode('badmincab|$raw')).toString();
   }
 
-  /// Deterministically generate a FULL license key for a given device code.
-  /// This mirrors the HTML generator.
-  String generateFullKeyForDevice(String deviceCode) {
-    // Remove hyphens for signing
-    final payload = 'FULL|${deviceCode.replaceAll('-', '')}|$kVendor|$kProduct';
-    final hex = _hmacHex(payload).toUpperCase(); // 64 hex chars
-    // Use 25 chars grouped 5-5-5-5-5 (e.g., XXXXX-XXXXX-XXXXX-XXXXX-XXXXX)
-    final first25 = hex.substring(0, 25);
-    return '${first25.substring(0, 5)}-'
-        '${first25.substring(5, 10)}-'
-        '${first25.substring(10, 15)}-'
-        '${first25.substring(15, 20)}-'
-        '${first25.substring(20, 25)}';
+  /// Registers this phone and reads back its trial start and install number.
+  Future<bool> sync() async {
+    final client = HttpClient()..connectionTimeout = const Duration(seconds: 5);
+    try {
+      Future<String> send() async {
+        final req = await client.postUrl(Uri.parse(LicenseConfig.serverUrl));
+        req.headers.contentType = ContentType.json;
+        req.write(jsonEncode({'id': _deviceId, 'start': _start}));
+        final res = await req.close();
+        if (res.statusCode != 200) {
+          throw HttpException('Status ${res.statusCode}');
+        }
+        return res.transform(utf8.decoder).join();
+      }
+
+      final body = await send().timeout(const Duration(seconds: 8));
+      final data = jsonDecode(body) as Map<String, dynamic>;
+      final now = data['now'] as int;
+      _start = data['firstSeen'] as int;
+      _number = data['number'] as int;
+      _offset = now - DateTime.now().millisecondsSinceEpoch;
+      _synced = true;
+      _last = now;
+      await _prefs.setInt(_pStart, _start!);
+      await _prefs.setInt(_pNumber, _number!);
+      await _prefs.setInt(_pLast, _last);
+      notifyListeners();
+      return true;
+    } catch (e) {
+      debugPrint('License sync failed: $e');
+      return false;
+    } finally {
+      client.close(force: true);
+    }
   }
 
-  // ---------------- Helpers ----------------
-  String _hmacHex(String text) {
-    final key = utf8.encode(kHmacSecret);
-    final bytes = utf8.encode(text);
-    final hmac = crypto.Hmac(crypto.sha256, key);
-    final digest = hmac.convert(bytes);
-    return digest.toString(); // lowercase hex
+  /// Remembers the latest time seen.
+  Future<void> tick() async {
+    if (!ready) return;
+    _last = _now;
+    await _prefs.setInt(_pLast, _last);
   }
 
-  String _uuidV4() {
-    // Minimal UUIDv4 generator (not cryptographically strong, good enough for install ID)
-    final rnd = crypto.sha256.convert(utf8.encode('${DateTime.now().microsecondsSinceEpoch}-${kProduct}-${kVendor}-${UniqueKey()}')).bytes;
-    String hex2(int i) => i.toRadixString(16).padLeft(2, '0');
-    final b = rnd.take(16).toList();
-    b[6] = (b[6] & 0x0F) | 0x40;
-    b[8] = (b[8] & 0x3F) | 0x80;
-    final parts = [
-      for (var i in [0,1,2,3]) hex2(b[i]),
-      '-',
-      for (var i in [4,5]) hex2(b[i]),
-      '-',
-      for (var i in [6,7]) hex2(b[i]),
-      '-',
-      for (var i in [8,9]) hex2(b[i]),
-      '-',
-      for (var i in [10,11,12,13,14,15]) hex2(b[i]),
-    ];
-    return parts.join();
+  String get _offeredProductId {
+    if (_number! <= LicenseConfig.founderLimit) {
+      return LicenseConfig.founderProduct;
+    }
+    return _now < LicenseConfig.introEnds.millisecondsSinceEpoch
+        ? LicenseConfig.introProduct
+        : LicenseConfig.regularProduct;
+  }
+
+  /// Debug builds only: unlock Pro without Google Play.
+  Future<void> debugUnlock() async {
+    if (!kDebugMode) return;
+    isPro = true;
+    message = null;
+    await _prefs.setString(_pPro, _deviceId);
+    notifyListeners();
+  }
+
+  /// Debug builds only: which price this phone would be offered.
+  String get debugOfferInfo => _number == null
+      ? 'No server record yet'
+      : 'Phone #$_number would be offered $_offeredProductId';
+
+  /// The product this phone should be offered, or null if unavailable.
+  Future<ProductDetails?> offer() async {
+    try {
+      await init();
+      if (_number == null && !await sync()) return null;
+      if (!await InAppPurchase.instance.isAvailable()) return null;
+      final res = await InAppPurchase.instance
+          .queryProductDetails({_offeredProductId});
+      return res.productDetails.isEmpty ? null : res.productDetails.first;
+    } catch (e) {
+      debugPrint('Product query failed: $e');
+      return null;
+    }
+  }
+
+  Future<void> buy(ProductDetails product) async {
+    message = null;
+    try {
+      await InAppPurchase.instance.buyNonConsumable(
+          purchaseParam: PurchaseParam(productDetails: product));
+    } catch (e) {
+      message = 'Could not start the purchase: $e';
+      notifyListeners();
+    }
+  }
+
+  Future<void> restore() async {
+    try {
+      await InAppPurchase.instance.restorePurchases();
+    } catch (e) {
+      debugPrint('Restore failed: $e');
+    }
+  }
+
+  Future<void> _onPurchases(List<PurchaseDetails> purchases) async {
+    for (final p in purchases) {
+      if (_productIds.contains(p.productID) &&
+          (p.status == PurchaseStatus.purchased ||
+              p.status == PurchaseStatus.restored)) {
+        isPro = true;
+        message = null;
+        await _prefs.setString(_pPro, _deviceId);
+      } else if (p.status == PurchaseStatus.pending) {
+        message = 'Payment pending. Pro unlocks once it completes.';
+      } else if (p.status == PurchaseStatus.error) {
+        message = p.error?.message ?? 'Purchase failed.';
+      }
+      // Unacknowledged purchases are refunded by Google.
+      if (p.pendingCompletePurchase) {
+        await InAppPurchase.instance.completePurchase(p);
+      }
+    }
+    notifyListeners();
+  }
+
+  String get statusText {
+    if (isPro) return 'Pro – unlocked';
+    final left = trialLeft;
+    if (left == Duration.zero) return 'Trial ended';
+    if (left.inDays >= 1) return 'Trial – ${left.inDays} day(s) left';
+    if (left.inHours >= 1) return 'Trial – ${left.inHours} hour(s) left';
+    return 'Trial – ${left.inMinutes + 1} minute(s) left';
   }
 }
