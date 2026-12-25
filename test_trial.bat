@@ -4,7 +4,7 @@ rem Keep this file in the project folder (next to pubspec.yaml).
 setlocal
 cd /d "%~dp0"
 set MIN=5
-set PKG=com.codepattarai.badmincabm
+set PKG=com.codepattarai.badmincab
 
 echo A fresh trial ERASES this phone's app data (export your clubs first).
 echo It also needs "DELETE FROM devices;" run in the Cloudflare D1 console.

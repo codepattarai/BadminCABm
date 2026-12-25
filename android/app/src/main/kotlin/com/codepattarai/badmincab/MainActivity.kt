@@ -1,4 +1,4 @@
-package com.codepattarai.badmincabm
+package com.codepattarai.badmincab
 
 import android.provider.Settings
 import io.flutter.embedding.android.FlutterActivity
