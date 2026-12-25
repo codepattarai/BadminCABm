@@ -172,13 +172,9 @@ class _LicenseScreenState extends State<LicenseScreen> {
                 child: const Text('Try again')),
           ]);
         }
-        final label = switch (product.id) {
-          LicenseConfig.founderProduct => 'Founder offer',
-          LicenseConfig.introProduct => 'Introductory offer until end of 2027',
-          _ => 'Full price',
-        };
+        const label = 'One-time purchase';
         return Column(children: [
-          Text(label, style: const TextStyle(color: AppTheme.accent2)),
+          const Text(label, style: TextStyle(color: AppTheme.accent2)),
           const SizedBox(height: 8),
           SizedBox(
             width: double.infinity,

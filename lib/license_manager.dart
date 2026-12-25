@@ -20,12 +20,6 @@ class LicenseManager extends ChangeNotifier {
   static const _pLast = 'lic2_last';
   static const _pNumber = 'lic2_number';
   static const _pPro = 'lic2_pro';
-  static const _productIds = {
-    LicenseConfig.founderProduct,
-    LicenseConfig.introProduct,
-    LicenseConfig.regularProduct,
-  };
-
   late SharedPreferences _prefs;
   String _deviceId = '';
   int? _start;
@@ -159,15 +153,6 @@ class LicenseManager extends ChangeNotifier {
     await _prefs.setInt(_pLast, _last);
   }
 
-  String get _offeredProductId {
-    if (_number! <= LicenseConfig.founderLimit) {
-      return LicenseConfig.founderProduct;
-    }
-    return _now < LicenseConfig.introEnds.millisecondsSinceEpoch
-        ? LicenseConfig.introProduct
-        : LicenseConfig.regularProduct;
-  }
-
   /// Debug builds only: unlock Pro without Google Play.
   Future<void> debugUnlock() async {
     if (!kDebugMode) return;
@@ -177,19 +162,17 @@ class LicenseManager extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Debug builds only: which price this phone would be offered.
-  String get debugOfferInfo => _number == null
-      ? 'No server record yet'
-      : 'Phone #$_number would be offered $_offeredProductId';
+  /// Debug builds only: confirms the server connection.
+  String get debugOfferInfo =>
+      _number == null ? 'No server record yet' : 'Phone #$_number';
 
-  /// The product this phone should be offered, or null if unavailable.
+  /// The Pro product, with whatever price is set in Play Console.
   Future<ProductDetails?> offer() async {
     try {
       await init();
-      if (_number == null && !await sync()) return null;
       if (!await InAppPurchase.instance.isAvailable()) return null;
       final res = await InAppPurchase.instance
-          .queryProductDetails({_offeredProductId});
+          .queryProductDetails({LicenseConfig.regularProduct});
       return res.productDetails.isEmpty ? null : res.productDetails.first;
     } catch (e) {
       debugPrint('Product query failed: $e');
@@ -218,7 +201,7 @@ class LicenseManager extends ChangeNotifier {
 
   Future<void> _onPurchases(List<PurchaseDetails> purchases) async {
     for (final p in purchases) {
-      if (_productIds.contains(p.productID) &&
+      if (p.productID == LicenseConfig.regularProduct &&
           (p.status == PurchaseStatus.purchased ||
               p.status == PurchaseStatus.restored)) {
         isPro = true;
