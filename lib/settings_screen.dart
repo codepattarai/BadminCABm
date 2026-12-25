@@ -152,11 +152,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
         await file.writeAsString(entry.value);
         xFiles.add(XFile(file.path));
       }
-      await Share.shareXFiles(
-        xFiles,
+      await SharePlus.instance.share(ShareParams(
+        files: xFiles,
         subject: 'BadminCAB Data Export $dateStr',
         text: 'BadminCAB full data export – ${xFiles.length} files',
-      );
+      ));
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           content: Text('Exported ${xFiles.length} file(s) successfully'),
@@ -233,13 +233,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
     if (confirmed != true || !mounted) return;
 
-    FilePickerResult? result;
+    List<PlatformFile> files;
     try {
-      result = await FilePicker.platform.pickFiles(
-        allowMultiple: true,
-        type: FileType.any,
-        withData: true,
-      );
+      files = await FilePicker.pickFiles(type: FileType.any);
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
@@ -249,7 +245,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       return;
     }
 
-    if (result == null || result.files.isEmpty) {
+    if (files.isEmpty) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
             content: Text('No files selected – import cancelled.'),
@@ -258,7 +254,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       return;
     }
 
-    final pickedNames = result.files.map((f) => f.name).toList();
+    final pickedNames = files.map((f) => f.name).toList();
     final recognized =
         pickedNames.where((n) => _knownFiles.containsKey(_normKey(n))).toList();
     final unrecognized =
@@ -330,23 +326,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
     try {
       final importMap = <String, String>{};
-      for (final file in result.files) {
+      for (final file in files) {
         final normName = _normKey(file.name);
         if (!_knownFiles.containsKey(normName)) continue;
-        String csvText;
-        if (file.bytes != null && file.bytes!.isNotEmpty) {
-          try {
-            csvText = utf8.decode(file.bytes!, allowMalformed: true);
-          } catch (_) {
-            csvText = String.fromCharCodes(file.bytes!);
-          }
-          if (csvText.startsWith('\uFEFF')) csvText = csvText.substring(1);
-        } else if (file.path != null) {
-          csvText = await File(file.path!).readAsString();
-          if (csvText.startsWith('\uFEFF')) csvText = csvText.substring(1);
-        } else {
-          continue;
-        }
+        var csvText =
+            utf8.decode(await file.readAsBytes(), allowMalformed: true);
+        if (csvText.startsWith('\uFEFF')) csvText = csvText.substring(1);
         importMap[normName] = csvText;
       }
 

@@ -17,5 +17,7 @@ Future<void> saveCsvReport({
   final file = File('${directory.path}/${fileNamePrefix}_$dateStr.csv');
 
   await file.writeAsString(csvContent);
-  await Share.shareXFiles([XFile(file.path)], subject: shareSubject);
+  await SharePlus.instance.share(
+    ShareParams(files: [XFile(file.path)], subject: shareSubject),
+  );
 }

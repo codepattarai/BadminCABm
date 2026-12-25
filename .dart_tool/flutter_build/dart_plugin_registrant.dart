@@ -6,32 +6,32 @@
 // @dart = 3.3
 
 import 'dart:io'; // flutter_ignore: dart_io_import.
-import 'package:file_picker/file_picker.dart' as file_picker;
+import 'package:android_file_picker/android_file_picker.dart' as android_file_picker;
 import 'package:path_provider_android/path_provider_android.dart' as path_provider_android;
 import 'package:shared_preferences_android/shared_preferences_android.dart' as shared_preferences_android;
-import 'package:file_picker/file_picker.dart' as file_picker;
+import 'package:file_picker_darwin/file_picker_darwin.dart' as file_picker_darwin;
 import 'package:path_provider_foundation/path_provider_foundation.dart' as path_provider_foundation;
 import 'package:shared_preferences_foundation/shared_preferences_foundation.dart' as shared_preferences_foundation;
 import 'package:device_info_plus/device_info_plus.dart' as device_info_plus;
-import 'package:file_picker/file_picker.dart' as file_picker;
+import 'package:file_picker_linux/file_picker_linux.dart' as file_picker_linux;
 import 'package:package_info_plus/package_info_plus.dart' as package_info_plus;
 import 'package:path_provider_linux/path_provider_linux.dart' as path_provider_linux;
 import 'package:shared_preferences_linux/shared_preferences_linux.dart' as shared_preferences_linux;
 import 'package:url_launcher_linux/url_launcher_linux.dart' as url_launcher_linux;
 import 'package:share_plus/share_plus.dart' as share_plus;
 import 'package:wakelock_plus/wakelock_plus.dart' as wakelock_plus;
-import 'package:file_picker/file_picker.dart' as file_picker;
+import 'package:file_picker_darwin/file_picker_darwin.dart' as file_picker_darwin;
 import 'package:path_provider_foundation/path_provider_foundation.dart' as path_provider_foundation;
 import 'package:shared_preferences_foundation/shared_preferences_foundation.dart' as shared_preferences_foundation;
 import 'package:wakelock_plus/wakelock_plus.dart' as wakelock_plus;
 import 'package:device_info_plus/device_info_plus.dart' as device_info_plus;
-import 'package:file_picker/file_picker.dart' as file_picker;
 import 'package:package_info_plus/package_info_plus.dart' as package_info_plus;
 import 'package:path_provider_windows/path_provider_windows.dart' as path_provider_windows;
 import 'package:shared_preferences_windows/shared_preferences_windows.dart' as shared_preferences_windows;
 import 'package:url_launcher_windows/url_launcher_windows.dart' as url_launcher_windows;
 import 'package:share_plus/share_plus.dart' as share_plus;
 import 'package:wakelock_plus/wakelock_plus.dart' as wakelock_plus;
+import 'package:windows_file_picker/windows_file_picker.dart' as windows_file_picker;
 
 @pragma('vm:entry-point')
 class _PluginRegistrant {
@@ -40,10 +40,10 @@ class _PluginRegistrant {
   static void register() {
     if (Platform.isAndroid) {
       try {
-        file_picker.FilePickerIO.registerWith();
+        android_file_picker.FilePickerAndroid.registerWith();
       } catch (err) {
         print(
-          '`file_picker` threw an error: $err. '
+          '`android_file_picker` threw an error: $err. '
           'The app may not function as expected until you remove this plugin from pubspec.yaml'
         );
       }
@@ -68,10 +68,10 @@ class _PluginRegistrant {
 
     } else if (Platform.isIOS) {
       try {
-        file_picker.FilePickerIO.registerWith();
+        file_picker_darwin.FilePickerDarwin.registerWith();
       } catch (err) {
         print(
-          '`file_picker` threw an error: $err. '
+          '`file_picker_darwin` threw an error: $err. '
           'The app may not function as expected until you remove this plugin from pubspec.yaml'
         );
       }
@@ -105,10 +105,10 @@ class _PluginRegistrant {
       }
 
       try {
-        file_picker.FilePickerLinux.registerWith();
+        file_picker_linux.FilePickerLinux.registerWith();
       } catch (err) {
         print(
-          '`file_picker` threw an error: $err. '
+          '`file_picker_linux` threw an error: $err. '
           'The app may not function as expected until you remove this plugin from pubspec.yaml'
         );
       }
@@ -169,10 +169,10 @@ class _PluginRegistrant {
 
     } else if (Platform.isMacOS) {
       try {
-        file_picker.FilePickerMacOS.registerWith();
+        file_picker_darwin.FilePickerDarwin.registerWith();
       } catch (err) {
         print(
-          '`file_picker` threw an error: $err. '
+          '`file_picker_darwin` threw an error: $err. '
           'The app may not function as expected until you remove this plugin from pubspec.yaml'
         );
       }
@@ -210,15 +210,6 @@ class _PluginRegistrant {
       } catch (err) {
         print(
           '`device_info_plus` threw an error: $err. '
-          'The app may not function as expected until you remove this plugin from pubspec.yaml'
-        );
-      }
-
-      try {
-        file_picker.FilePickerWindows.registerWith();
-      } catch (err) {
-        print(
-          '`file_picker` threw an error: $err. '
           'The app may not function as expected until you remove this plugin from pubspec.yaml'
         );
       }
@@ -273,6 +264,15 @@ class _PluginRegistrant {
       } catch (err) {
         print(
           '`wakelock_plus` threw an error: $err. '
+          'The app may not function as expected until you remove this plugin from pubspec.yaml'
+        );
+      }
+
+      try {
+        windows_file_picker.FilePickerWindows.registerWith();
+      } catch (err) {
+        print(
+          '`windows_file_picker` threw an error: $err. '
           'The app may not function as expected until you remove this plugin from pubspec.yaml'
         );
       }
