@@ -24,7 +24,7 @@ dependencies:
   shared_preferences: ^2.2.2
 
   # Audio playback for beep sound
-  audioplayers: ^5.2.1
+  audioplayers: ^6.8.1
 
   # Keep screen awake during timer
   wakelock_plus: ^1.1.4
