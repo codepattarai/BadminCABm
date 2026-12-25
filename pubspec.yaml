@@ -1,5 +1,5 @@
 
-name: badmincabm
+name: BadminCAB
 description: "BadminCAB — Court assignments, session timer, match history, and reports."
 publish_to: "none"  # keep private; change/remove if publishing to pub.dev
 
@@ -64,10 +64,10 @@ flutter:
 
 # === App Icons (badmincabicon) ===
 # Put your icon at: assets/badmincabicon.png (1024x1024 PNG recommended)
-flutter_icons:
+flutter_launcher_icons:
   android: true
-  ios: true
+  ios: false
   image_path: assets/badmincabicon.png
-  # Optional: if you have separate foreground/background for Android adaptive icon:
-  adaptive_icon_background: "#FFFFFF"
-  adaptive_icon_foreground: assets/badmincabicon.png
+  adaptive_icon_background: "#03143A"
+  adaptive_icon_foreground: assets/badmincabicon_foreground.png
+  adaptive_icon_foreground_inset: 0

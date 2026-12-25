@@ -70,6 +70,7 @@ class AppState extends ChangeNotifier {
   Future<void> _initialize() async {
     await _loadPlayers();
     await _loadSettings();
+    await _audioPlayer.setReleaseMode(ReleaseMode.stop);
     await _audioPlayer.setSource(AssetSource('beep.mp3'));
     _audioPlayer.onPlayerComplete.listen((_) {});
     notifyListeners();
@@ -325,11 +326,10 @@ class AppState extends ChangeNotifier {
 
     try {
       await _audioPlayer.stop();
-      await _audioPlayer.seek(Duration.zero);
-      await _audioPlayer.setReleaseMode(ReleaseMode.stop);
       await _audioPlayer.play(AssetSource('beep.mp3'));
       await HapticFeedback.heavyImpact();
     } catch (e) {
+      debugPrint('Beep failed: $e');
       SystemSound.play(SystemSoundType.alert);
       await HapticFeedback.heavyImpact();
     }
@@ -427,11 +427,10 @@ class AppState extends ChangeNotifier {
   Future<void> testBeep() async {
     try {
       await _audioPlayer.stop();
-      await _audioPlayer.seek(Duration.zero);
-      await _audioPlayer.setReleaseMode(ReleaseMode.stop);
       await _audioPlayer.play(AssetSource('beep.mp3'));
       await HapticFeedback.heavyImpact();
     } catch (e) {
+      debugPrint('Beep failed: $e');
       await HapticFeedback.heavyImpact();
     }
   }
