@@ -36,16 +36,16 @@ dependencies:
   path_provider: ^2.1.1
 
   # Share exported CSV files
-  share_plus: ^7.2.1
+  share_plus: ^13.3.1
 
   # File picker for importing CSV files from device / cloud storage
-  file_picker: ^8.1.2
+  file_picker: ^13.6.3
 
   # Optional Cupertino icons
   cupertino_icons: ^1.0.8
   
   # For licensing
-  device_info_plus: ^10.1.0
+  device_info_plus: ^13.3.0
   crypto: ^3.0.3
 
 dev_dependencies:
