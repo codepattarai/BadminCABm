@@ -21,6 +21,7 @@ import 'app_state.dart';
 import 'license_manager.dart';
 import 'license_screen.dart';
 import 'app_theme.dart';
+import 'club_profile.dart';
 
 
 // ── Controls menu actions ─────────────────────────────────────────────────
@@ -171,7 +172,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 '• players.csv\n'
                 '• match_history.csv\n'
                 '• match_settings.csv\n'
-                '• report_settings.csv\n\n'
+                '• report_settings.csv\n'
+                '• a .bcab club file (added as a new club)\n\n'
                 'You can select multiple files at once.',
               ),
               SizedBox(height: 12),
@@ -217,6 +219,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
             content: Text('No files selected – import cancelled.'),
             backgroundColor: AppTheme.breakColor));
       }
+      return;
+    }
+
+    final clubFiles =
+        files.where((f) => f.name.toLowerCase().contains('.bcab')).toList();
+    if (clubFiles.isNotEmpty) {
+      await _importClubFiles(clubFiles);
       return;
     }
 
@@ -371,6 +380,36 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
   }
 
+  Future<void> _importClubFiles(List<PlatformFile> files) async {
+    final appState = Provider.of<AppState>(context, listen: false);
+    String message;
+    try {
+      String? id;
+      for (final file in files) {
+        final bytes = await file.readAsBytes();
+        if (!mounted) return;
+        id = await ClubStore.importBytes(context, bytes) ?? id;
+      }
+      if (id == null) return;
+      if (appState.isTimerRunning || appState.isInBreak) {
+        message = 'Club imported. Stop the timer, then open it in Club Profiles.';
+      } else {
+        await ClubStore.open(appState, id);
+        message = 'Club imported and opened.';
+        if (mounted) {
+          _courtNumbersController.text = appState.courtNumbers;
+          _matchDurationController.text = appState.matchDuration.toString();
+          _breakDurationController.text = appState.breakDuration.toString();
+        }
+      }
+    } catch (e) {
+      message = 'Import failed: $e';
+    }
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
+  }
+
   // ── Delete history ────────────────────────────────────────────────────────
 
   Future<void> _confirmDeleteHistory(AppState appState) async {
@@ -494,6 +533,25 @@ class _SettingsScreenState extends State<SettingsScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 _buildLicenseCard(),
+                const SizedBox(height: 12),
+                Card(
+                  child: ListTile(
+                    leading: const Icon(Icons.groups),
+                    title: const Text('Club Profiles'),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () async {
+                      await Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                              builder: (_) => const ClubScreen()));
+                      _courtNumbersController.text = appState.courtNumbers;
+                      _matchDurationController.text =
+                          appState.matchDuration.toString();
+                      _breakDurationController.text =
+                          appState.breakDuration.toString();
+                    },
+                  ),
+                ),
                 const SizedBox(height: 12),
                 _buildMatchSettingsCard(appState),
                 const SizedBox(height: 12),

@@ -57,6 +57,14 @@ class LicenseManager extends ChangeNotifier {
   bool get isActive => isPro || trialLeft > Duration.zero;
 
   Future<void> _load() async {
+    // Windows builds are licensed separately.
+    if (Platform.isWindows) {
+      await Future<void>.value(); // notify after the caller finishes
+      isPro = true;
+      ready = true;
+      notifyListeners();
+      return;
+    }
     try {
       _prefs = await SharedPreferences.getInstance();
       _deviceId = await _readDeviceId();
@@ -109,6 +117,7 @@ class LicenseManager extends ChangeNotifier {
 
   /// Registers this phone and reads back its trial start and install number.
   Future<bool> sync() async {
+    if (Platform.isWindows) return false;
     final client = HttpClient()..connectionTimeout = const Duration(seconds: 5);
     try {
       Future<String> send() async {
@@ -145,7 +154,7 @@ class LicenseManager extends ChangeNotifier {
 
   /// Remembers the latest time seen.
   Future<void> tick() async {
-    if (!ready) return;
+    if (!ready || Platform.isWindows) return;
     _last = _now;
     await _prefs.setInt(_pLast, _last);
   }

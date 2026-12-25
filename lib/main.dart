@@ -12,6 +12,8 @@ import 'reports_screen.dart';
 import 'settings_screen.dart';
 import 'license_screen.dart';
 import 'app_theme.dart';
+import 'club_profile.dart';
+import 'screen_fit.dart';
 
 void main() {
   runApp(const BadminCABApp());
@@ -32,6 +34,7 @@ class BadminCABApp extends StatelessWidget {
           theme: appState.isLightTheme
               ? AppTheme.lightThemeData
               : AppTheme.themeData,
+          builder: (context, child) => ScreenFit(child: child!),
           home: const LicenseGate(child: MainScreen()),
           debugShowCheckedModeBanner: false,
         ),
@@ -64,7 +67,13 @@ class _MainScreenState extends State<MainScreen> {
       body: _screens[_currentIndex],
       bottomNavigationBar: BottomNavigationBar(
         currentIndex: _currentIndex,
-        onTap: (index) => setState(() => _currentIndex = index),
+        onTap: (index) async {
+          // Leaving the Dashboard needs the club PIN.
+          if (index != 0 && _currentIndex == 0) {
+            if (!await ClubStore.unlock(context)) return;
+          }
+          if (mounted) setState(() => _currentIndex = index);
+        },
         type: BottomNavigationBarType.fixed,
         selectedItemColor: AppTheme.navSelected,
         items: const [

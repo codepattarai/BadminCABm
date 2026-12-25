@@ -31,15 +31,19 @@ class _GlowCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final glow       = glowColors ?? defaultGlow;
     final r          = borderRadius;
-    final themeCard  = Theme.of(context).cardTheme.color
-                    ?? Theme.of(context).colorScheme.surface;
-    final innerColor = cardColor ?? themeCard;
+    final themeCardColor = Theme.of(context).cardTheme.color ?? Theme.of(context).colorScheme.surface;
+    final innerColor = cardColor ?? themeCardColor;
     const glowWidth  = 1.5;
 
     final innerContainer = Container(
       decoration: BoxDecoration(
         color: innerColor,
         borderRadius: BorderRadius.circular(r - glowWidth),
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [innerColor, innerColor.withOpacity(0.85)],
+        ),
       ),
       child: Padding(padding: padding, child: child),
     );
@@ -64,8 +68,21 @@ class _GlowCard extends StatelessWidget {
           end: Alignment.bottomRight,
           colors: glow,
         ),
-        // No box shadow — gradient border gives definition without glow smudge
-        boxShadow: boxShadow ?? const [],
+        boxShadow: boxShadow ??
+            [
+              BoxShadow(
+                color: glow.first.withOpacity(0.20),
+                blurRadius: 16,
+                spreadRadius: 0,
+                offset: const Offset(0, 4),
+              ),
+              BoxShadow(
+                color: glow.last.withOpacity(0.15),
+                blurRadius: 24,
+                spreadRadius: 0,
+                offset: const Offset(0, 8),
+              ),
+            ],
       ),
       padding: EdgeInsets.all(glowWidth),
       child: ClipRRect(
@@ -95,10 +112,7 @@ class DashboardScreen extends StatelessWidget {
           return Column(
             children: [
               // ── Sticky compact timer bar (never scrolls away) ─────────────
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-                child: _buildStickyTimer(context, appState),
-              ),
+              _buildStickyTimer(context, appState),
 
               // ── Scrollable court content ──────────────────────────────────
               Expanded(
@@ -160,127 +174,117 @@ class DashboardScreen extends StatelessWidget {
     // Play/pause AND stop share the same active/break colour pattern
     final fabActiveColor  = appState.isInBreak ? AppTheme.border : AppTheme.accent;
 
-    return _GlowCard(
-      glowColors: glowColors,
-      borderRadius: 16,          // match court card corners
-      padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
+    final badge = _modeBadge(appState, timerColor);
+    final clock = Text(
+      timeStr,
+      style: TextStyle(
+        color: Theme.of(context).colorScheme.onSurface,
+        fontSize: 42,
+        fontWeight: FontWeight.bold,
+        letterSpacing: 2,
+        height: 1.0,
+      ),
+    );
+    final round = appState.isInBreak
+        ? const SizedBox(width: 56)
+        : _roundBadge(context, appState.currentRound);
 
-          // ── Row 1: mode-badge | clock | round-badge ───────────────────────
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              _modeBadge(appState, timerColor),
+    final pick = Expanded(
+      child: _compactButton(
+        label: 'Pick Players (${appState.selectedPlayers.length})',
+        icon: Icons.people,
+        color: AppTheme.accent,
+        onPressed: () => Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => const PlayerSelectionScreen()),
+        ),
+      ),
+    );
+    final play = _timerFab(
+      heroTag: 'play',
+      icon: appState.isTimerRunning ? Icons.pause : Icons.play_arrow,
+      color: fabActiveColor,
+      enabled: !appState.isInBreak,
+      onPressed: () => appState.isTimerRunning
+          ? appState.pauseTimer()
+          : appState.startTimer(),
+    );
+    final stop = _timerFab(
+      heroTag: 'reset',
+      icon: Icons.stop,
+      color: fabActiveColor,
+      enabled: !appState.isInBreak,
+      onPressed: appState.resetTimer,
+    );
+    final assign = Expanded(
+      child: _compactButton(
+        label: 'Assign',
+        icon: Icons.shuffle,
+        color: AppTheme.accent,
+        onPressed: () {
+          try {
+            appState.autoAssignCourts();
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('Courts assigned! Press ▶ to start')),
+            );
+          } catch (e) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text(e.toString())),
+            );
+          }
+        },
+      ),
+    );
 
-              Text(
-                timeStr,
-                style: TextStyle(
-                  color: Theme.of(context).colorScheme.onSurface,
-                  fontSize: 42,
-                  fontWeight: FontWeight.bold,
-                  letterSpacing: 2,
-                  height: 1.0,
-                ),
+    // One row needs this much width; upright phones keep two rows.
+    final wide = MediaQuery.of(context).size.width >= 700;
+    const gap = SizedBox(width: 12);
+
+    return Padding(
+      // Same side margins as the court and resting cards.
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+      child: _GlowCard(
+        glowColors: glowColors,
+        borderRadius: 16,
+        padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (wide)
+              Row(children: [
+                badge, gap, pick, gap, play, gap, clock, gap, stop, gap,
+                assign, gap, round,
+              ])
+            else ...[
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [badge, clock, round],
               ),
-
-              // Hidden during break to keep clock centred
-              appState.isInBreak
-                  ? const SizedBox(width: 56)
-                  : _roundBadge(appState.currentRound),
+              const SizedBox(height: 8),
+              Row(children: [
+                pick,
+                const SizedBox(width: 8),
+                play,
+                const SizedBox(width: 6),
+                stop,
+                const SizedBox(width: 8),
+                assign,
+              ]),
             ],
-          ),
-
-          const SizedBox(height: 8),
-
-          // ── Row 2: [Select Players]  ▶/⏸  ⏹  [Assign] ───────────────────
-          Row(
-            children: [
-              // Select Players  (accent / blue)
-              Expanded(
-                child: _compactButton(
-                  label: 'Pick Players (${appState.selectedPlayers.length})',
-                  icon: Icons.people,
-                  color: AppTheme.accent,
-                  onPressed: () => Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                        builder: (_) => const PlayerSelectionScreen()),
-                  ),
-                ),
+            const SizedBox(height: 8),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(3),
+              child: LinearProgressIndicator(
+                value: progress,
+                backgroundColor: Theme.of(context).dividerColor,
+                valueColor: AlwaysStoppedAnimation<Color>(appState.isInBreak
+                    ? AppTheme.breakColor
+                    : AppTheme.accent2),
+                minHeight: 4,
               ),
-
-              const SizedBox(width: 8),
-
-              // Play / Pause FAB
-              _timerFab(
-                heroTag: 'play',
-                icon: appState.isTimerRunning ? Icons.pause : Icons.play_arrow,
-                color: fabActiveColor,
-                enabled: !appState.isInBreak,
-                onPressed: () {
-                  if (appState.isTimerRunning) {
-                    appState.pauseTimer();
-                  } else {
-                    appState.startTimer();
-                  }
-                },
-              ),
-
-              const SizedBox(width: 6),
-
-              // Stop FAB — same colour pattern as play/pause
-              _timerFab(
-                heroTag: 'reset',
-                icon: Icons.stop,
-                color: fabActiveColor,
-                enabled: !appState.isInBreak,
-                onPressed: appState.resetTimer,
-              ),
-
-              const SizedBox(width: 8),
-
-              // Assign  (accent / blue — same as Select Players)
-              Expanded(
-                child: _compactButton(
-                  label: 'Assign',
-                  icon: Icons.shuffle,
-                  color: AppTheme.accent,
-                  onPressed: () {
-                    try {
-                      appState.autoAssignCourts();
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                            content: Text('Courts assigned! Press ▶ to start')),
-                      );
-                    } catch (e) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text(e.toString())),
-                      );
-                    }
-                  },
-                ),
-              ),
-            ],
-          ),
-
-          const SizedBox(height: 8),
-
-          // ── Row 3: progress bar (teal / accent2) ─────────────────────────
-          ClipRRect(
-            borderRadius: BorderRadius.circular(3),
-            child: LinearProgressIndicator(
-              value: progress,
-              backgroundColor: (Theme.of(context).cardTheme.color ?? Theme.of(context).colorScheme.surface).withOpacity(0.35),
-              // teal during play, orange during break — mirrors timerColor
-              valueColor: AlwaysStoppedAnimation<Color>(
-                appState.isInBreak ? AppTheme.breakColor : AppTheme.accent2),
-              minHeight: 4,
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -319,7 +323,7 @@ class DashboardScreen extends StatelessWidget {
   }
 
   // ── Round badge (right of clock) ──────────────────────────────────────────
-  Widget _roundBadge(int round) {
+  Widget _roundBadge(BuildContext context, int round) {
     return SizedBox(
       width: 56,
       child: Column(
@@ -347,12 +351,12 @@ class DashboardScreen extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 2),
-          const Text(
+          Text(
             'ROUND',
             style: TextStyle(
               fontSize: 8,
               fontWeight: FontWeight.w800,
-              color: AppTheme.textMuted,
+              color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5),
               letterSpacing: 1.0,
             ),
           ),
@@ -415,9 +419,8 @@ class DashboardScreen extends StatelessWidget {
 
   // ── Court assignments ─────────────────────────────────────────────────────
   Widget _buildCourtAssignments(BuildContext context, AppState appState) {
-    final orientation = MediaQuery.of(context).orientation;
     final screenWidth = MediaQuery.of(context).size.width;
-    final cardsPerRow = orientation == Orientation.portrait ? 1 : 2;
+    final cardsPerRow = (screenWidth / 420).floor().clamp(1, 4);
     final cardWidth   =
         (screenWidth - (16 * (cardsPerRow + 1))) / cardsPerRow;
 
@@ -453,9 +456,7 @@ class DashboardScreen extends StatelessWidget {
                 appState.courtNumbers.split(',')[index].trim();
 
             return SizedBox(
-              width: orientation == Orientation.portrait
-                  ? double.infinity
-                  : cardWidth,
+              width: cardWidth,
               child: _GlowCard(
                 glowColors: _GlowCard.defaultGlow,
                 child: Column(
@@ -621,13 +622,10 @@ class DashboardScreen extends StatelessWidget {
         padding: const EdgeInsets.all(40),
         child: Column(
           children: [
-            Icon(Icons.people_outline, size: 64,
-                color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4)),
+            Icon(Icons.people_outline, size: 64, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4)),
             const SizedBox(height: 16),
-            Text('Select players to begin',
-                style: TextStyle(
-                    fontSize: 16,
-                    color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5))),
+            Text('Pick players to begin',
+                style: TextStyle(fontSize: 16, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5))),
           ],
         ),
       ),

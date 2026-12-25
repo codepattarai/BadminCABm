@@ -79,7 +79,7 @@ class AppState extends ChangeNotifier {
   Future<void> _loadPlayers() async {
     final prefs = await SharedPreferences.getInstance();
     final playersJson = prefs.getStringList('players');
-    if (playersJson != null && playersJson.isNotEmpty) {
+    if (playersJson != null) {
       _allPlayers = playersJson.map((json) {
         final parts = json.split('\n');
         return Player(
@@ -162,6 +162,17 @@ class AppState extends ChangeNotifier {
         .whereType<String>()
         .where((name) => !onCourt.contains(name))
         .toList();
+  }
+
+  /// Clears the current session, used when switching clubs.
+  void resetSession() {
+    resetTimer();
+    _selectedPlayers = [];
+    _courtAssignments = [];
+    _restingPlayers = [];
+    _currentRound = 1;
+    _restRotationIndex = 0;
+    notifyListeners();
   }
 
   void autoAssignCourts() {
