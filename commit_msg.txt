@@ -1,7 +1,1 @@
-20.27.10: fixes from closed testing
-
-- Remove card glow on dashboard
-- Softer light theme and visible dialog buttons
-- Keep focus while typing report costs
-- Record completed rounds only
-- Save report inputs per date and include them in backups
+20.27.10: Updated README file. 
