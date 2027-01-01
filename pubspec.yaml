@@ -71,3 +71,7 @@ flutter_launcher_icons:
   adaptive_icon_background: "#03143A"
   adaptive_icon_foreground: assets/badmincabicon_foreground.png
   adaptive_icon_foreground_inset: 0
+  windows:
+    generate: true
+    image_path: assets/badmincabicon.png
+    icon_size: 256
