@@ -63,7 +63,11 @@ class ClubStore {
 
   static Future<void> _apply(AppState app, Map<String, String> data) async {
     app.resetSession();
-    final log = await app.importAllData(data);
+    // Older club files have no report inputs: start those empty.
+    final log = await app.importAllData({
+      'report_inputs.csv': 'date\n',
+      ...data,
+    });
     if (log.any((l) => l.contains('ERROR'))) throw Exception(log.join('\n'));
   }
 

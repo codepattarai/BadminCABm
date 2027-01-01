@@ -1,0 +1,61 @@
+UlaithuVaazhaV3ndum
+
+
+Closed testers group: 
+
+codepattarai@gmail.com
+
+jeeno92@gmail.com 
+Mithu929@gmail.com
+Taara.jeeno@gmail.com
+pinagapani15@gmail.com 
+amarnathkc10@gmail.com
+grvtymassage@gmail.com
+kvthiyaga@gmail.com
+keshavgem@gmail.com
+arumugam.mathiazhagan@gmail.com
+Arunkumar.mb@gmail.com
+nj.rathimba@gmail.com
+ananyaasatheesh@gmail.com
+
+
+
+Release Notes:
+First release of BadminCAB.
+• Automatic court assignments with fair rest rotation
+• Match and break timer with sound alert
+• Session cost reports and CSV export
+• Club profiles with PIN protection
+• Improved layout for tablets and large screens
+
+Short description
+Court assignments, match timer, rest rotation and cost reports for badminton.
+
+
+Full description
+Spend less time organising and more time playing. BadminCAB (Court Allocation Board) helps badminton clubs and social groups run doubles sessions smoothly.
+
+FAIR COURT ASSIGNMENTS
+• Pick who has turned up and assign courts in one tap
+• Rotate resting players between rounds
+• Keep chosen pairs together
+
+MATCH TIMER
+• Set match and break lengths
+• Hear an alert when time is up
+• Next round's courts are assigned automatically
+• Easy-to-read display for phones, tablets and larger screens
+
+SESSION REPORTS
+• Track rounds, matches and players
+• Work out court hire, shuttle and other costs
+• Set charges for casual and full members
+• Export reports as CSV
+
+CLUB PROFILES
+• Run several groups or game days on one device
+• Protect player management, reports and settings with a PIN
+• Back up and move a club with a single file
+
+PRICING
+Try all features free for 7 days. After the trial, a one-time purchase is needed to keep using the app. No subscription and no ads.

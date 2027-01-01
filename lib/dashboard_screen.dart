@@ -39,11 +39,6 @@ class _GlowCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: innerColor,
         borderRadius: BorderRadius.circular(r - glowWidth),
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [innerColor, innerColor.withOpacity(0.85)],
-        ),
       ),
       child: Padding(padding: padding, child: child),
     );
@@ -68,21 +63,7 @@ class _GlowCard extends StatelessWidget {
           end: Alignment.bottomRight,
           colors: glow,
         ),
-        boxShadow: boxShadow ??
-            [
-              BoxShadow(
-                color: glow.first.withOpacity(0.20),
-                blurRadius: 16,
-                spreadRadius: 0,
-                offset: const Offset(0, 4),
-              ),
-              BoxShadow(
-                color: glow.last.withOpacity(0.15),
-                blurRadius: 24,
-                spreadRadius: 0,
-                offset: const Offset(0, 8),
-              ),
-            ],
+        boxShadow: boxShadow, // no glow: it smudged on low-res screens
       ),
       padding: EdgeInsets.all(glowWidth),
       child: ClipRRect(

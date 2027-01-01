@@ -46,3 +46,16 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+PlayConsole/Promo codes/
+PlayConsole/Feedback/
+~$*
+.dart_tool/
+build/
+android/.gradle/
+android/local.properties
+android/key.properties
+*.jks
+**/flutter/ephemeral/
+flutter_*.png
+trial_result.png

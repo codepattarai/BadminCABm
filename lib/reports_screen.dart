@@ -38,31 +38,68 @@ class _ReportsScreenState extends State<ReportsScreen> {
 
   Future<void> _init() async {
     setState(() => _isLoading = true);
-    await _reportManager.loadSettings();
-    final s = _reportManager.settings;
-    _shuttleCostController.text = s.shuttleCost.toString();
-    _casualChargeController.text = s.casualChargePerSession.toString();
-    _casualChargeType =
-        s.casualChargeType == CasualChargeType.fixed ? 'fixed' : 'split';
+    await _applyDate();
     await _loadReport();
   }
 
-  Future<void> _loadReport() async {
-    setState(() => _isLoading = true);
+  String get _dateKey => DateFormat('yyyy-MM-dd').format(_selectedDate);
+
+  /// Fills the fields with what was saved for the date, or the defaults.
+  Future<void> _applyDate() async {
+    await _reportManager.loadSettings();
+    final s = _reportManager.settings;
+    final saved = (await ReportManager.loadInputs())[_dateKey] ?? {};
+    if (!mounted) return;
+    _courtHireController.text = saved['courtHire'] ?? '0';
+    _shuttlesUsedController.text = saved['shuttles'] ?? '0';
+    _otherExpensesController.text = saved['other'] ?? '0';
+    _shuttleCostController.text =
+        saved['shuttleCost'] ?? s.shuttleCost.toString();
+    _casualChargeController.text =
+        saved['casualCharge'] ?? s.casualChargePerSession.toString();
+    _casualChargeType = saved['chargeType'] ??
+        (s.casualChargeType == CasualChargeType.fixed ? 'fixed' : 'split');
+  }
+
+  /// Called when the user changes a value.
+  void _edited() {
+    ReportManager.saveInputs(_dateKey, {
+      'courtHire': _courtHireController.text,
+      'shuttles': _shuttlesUsedController.text,
+      'shuttleCost': _shuttleCostController.text,
+      'other': _otherExpensesController.text,
+      'casualCharge': _casualChargeController.text,
+      'chargeType': _casualChargeType,
+    });
+    _loadReport(remember: true);
+  }
+
+  int _loadId = 0; // only the newest calculation may update the screen
+
+  // No spinner here: replacing the page would drop the text field's focus.
+  Future<void> _loadReport({bool remember = false}) async {
+    final loadId = ++_loadId;
     final courtHire = double.tryParse(_courtHireController.text) ?? 0;
     final shuttlesUsed = int.tryParse(_shuttlesUsedController.text) ?? 0;
     final otherExpenses = double.tryParse(_otherExpensesController.text) ?? 0;
     final shuttleCost = double.tryParse(_shuttleCostController.text) ?? 3;
     final casualCharge = double.tryParse(_casualChargeController.text) ?? 10;
 
-    await _reportManager.saveSettings(ReportSettings(
+    final settings = ReportSettings(
       casualChargeType: _casualChargeType == 'fixed'
           ? CasualChargeType.fixed
           : CasualChargeType.split,
       casualChargePerSession: casualCharge,
       shuttleCost: shuttleCost,
       defaultCourtHire: 0.0,
-    ));
+    );
+    // Only edits change the defaults for new dates.
+    if (remember) {
+      await _reportManager.saveSettings(settings);
+    } else {
+      _reportManager.useSettings(settings);
+    }
+    if (!mounted) return;
 
     final appState = Provider.of<AppState>(context, listen: false);
     final typeMap = {
@@ -77,6 +114,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
       playerTypesByName: typeMap,
     );
 
+    if (!mounted || loadId != _loadId) return;
     setState(() {
       _report = report;
       _isLoading = false;
@@ -175,8 +213,9 @@ class _ReportsScreenState extends State<ReportsScreen> {
                   lastDate: DateTime.now(),
                 );
                 if (date != null) {
-                  setState(() => _selectedDate = date);
-                  _loadReport();
+                  _selectedDate = date;
+                  await _applyDate();
+                  await _loadReport();
                 }
               },
               child: Container(
@@ -249,7 +288,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                 border: OutlineInputBorder(),
                 prefixIcon: Icon(Icons.sports_tennis),
               ),
-              onChanged: (_) => _loadReport(),
+              onChanged: (_) => _edited(),
             ),
             const SizedBox(height: 12),
             TextField(
@@ -260,7 +299,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                 border: OutlineInputBorder(),
                 prefixIcon: Icon(Icons.sports),
               ),
-              onChanged: (_) => _loadReport(),
+              onChanged: (_) => _edited(),
             ),
             const SizedBox(height: 12),
             TextField(
@@ -272,7 +311,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                 border: OutlineInputBorder(),
                 prefixIcon: Icon(Icons.attach_money),
               ),
-              onChanged: (_) => _loadReport(),
+              onChanged: (_) => _edited(),
             ),
             const SizedBox(height: 12),
             TextField(
@@ -284,7 +323,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                 border: OutlineInputBorder(),
                 prefixIcon: Icon(Icons.receipt),
               ),
-              onChanged: (_) => _loadReport(),
+              onChanged: (_) => _edited(),
             ),
             const SizedBox(height: 20),
             const Text('Casual Player Charging',
@@ -292,6 +331,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                     TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
             const SizedBox(height: 12),
             DropdownButtonFormField<String>(
+              key: ValueKey(_casualChargeType),
               value: _casualChargeType,
               decoration: const InputDecoration(
                   labelText: 'Charge Type',
@@ -306,7 +346,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
               onChanged: (v) {
                 if (v != null) {
                   setState(() => _casualChargeType = v);
-                  _loadReport();
+                  _edited();
                 }
               },
             ),
@@ -321,7 +361,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                   border: OutlineInputBorder(),
                   prefixIcon: Icon(Icons.person),
                 ),
-                onChanged: (_) => _loadReport(),
+                onChanged: (_) => _edited(),
               ),
             ],
             const SizedBox(height: 16),
@@ -497,10 +537,10 @@ class _ReportsScreenState extends State<ReportsScreen> {
                   color: p.type == 'full'
                       ? (Theme.of(context).brightness == Brightness.dark
                           ? const Color(0xFF1A2744)
-                          : const Color(0xFFE8F0FE))   // light blue tint
+                          : const Color(0xFFDAE3F3))   // light blue tint
                       : (Theme.of(context).brightness == Brightness.dark
                           ? const Color(0xFF1A2A20)
-                          : const Color(0xFFE8F5E9)),  // light green tint
+                          : const Color(0xFFD9E8DB)),  // light green tint
                   child: ListTile(
                     title: Text(p.name,
                         style: TextStyle(

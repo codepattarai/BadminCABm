@@ -30,6 +30,30 @@ class ReportManager {
 
   ReportSettings get settings => _settings;
 
+  /// Use settings for a calculation without making them the new defaults.
+  void useSettings(ReportSettings settings) => _settings = settings;
+
+  // Report inputs saved against each date (yyyy-MM-dd).
+  static const inputFields = [
+    'courtHire', 'shuttles', 'shuttleCost', 'other', 'casualCharge', 'chargeType'
+  ];
+
+  static Future<Map<String, dynamic>> loadInputs() async {
+    final prefs = await SharedPreferences.getInstance();
+    return json.decode(prefs.getString('report_inputs') ?? '{}');
+  }
+
+  static Future<void> saveAllInputs(Map<String, dynamic> all) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('report_inputs', json.encode(all));
+  }
+
+  static Future<void> saveInputs(String date, Map<String, String> values) async {
+    final all = await loadInputs();
+    all[date] = values;
+    await saveAllInputs(all);
+  }
+
   // Match History Management
   Future<void> logMatch(MatchRecord record) async {
     final prefs = await SharedPreferences.getInstance();

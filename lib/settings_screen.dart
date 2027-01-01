@@ -65,6 +65,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     'match_history.csv': 'Match history',
     'match_settings.csv': 'Match & timer settings',
     'report_settings.csv': 'Report / cost settings',
+    'report_inputs.csv': 'Report inputs by date',
     'other_settings.csv': 'Other preferences',
   };
 
@@ -173,6 +174,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 '• match_history.csv\n'
                 '• match_settings.csv\n'
                 '• report_settings.csv\n'
+                '• report_inputs.csv\n'
                 '• a .bcab club file (added as a new club)\n\n'
                 'You can select multiple files at once.',
               ),
@@ -410,6 +412,31 @@ class _SettingsScreenState extends State<SettingsScreen> {
         .showSnackBar(SnackBar(content: Text(message)));
   }
 
+  void _showPrivacy() {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Privacy Policy'),
+        content: const SingleChildScrollView(
+          child: SelectableText(
+            'Player names, match history, costs and club profiles stay on your '
+            'device, unless you export or share them or Android backs them up '
+            'to your Google account.\n\n'
+            'To run the free trial, BadminCAB sends a scrambled (hashed) device '
+            'identifier and the trial start time to our server, hosted by '
+            'Cloudflare. Google Play handles payments.\n\n'
+            'No ads, no analytics, and we do not sell data.\n\n'
+            'Contact: codepattarai@gmail.com',
+          ),
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx), child: const Text('Close')),
+        ],
+      ),
+    );
+  }
+
   // ── Delete history ────────────────────────────────────────────────────────
 
   Future<void> _confirmDeleteHistory(AppState appState) async {
@@ -556,6 +583,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 _buildMatchSettingsCard(appState),
                 const SizedBox(height: 12),
                 _buildDisplayCard(appState),
+                TextButton(
+                    onPressed: _showPrivacy,
+                    child: const Text('Privacy Policy')),
                 const SizedBox(height: 24),
               ],
             ),

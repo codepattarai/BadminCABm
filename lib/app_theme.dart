@@ -174,17 +174,17 @@ class AppTheme {
   // Accent, danger, chip, and break colours are IDENTICAL to dark theme
   // so every function can be tested without colour regressions.
 
-  static const Color lBg      = Color(0xFFF2F4F7); // light grey canvas
-  static const Color lPanel   = Color(0xFFFFFFFF); // white card / AppBar
-  static const Color lPanel2  = Color(0xFFEEF0F4); // input fill / gradient end
-  static const Color lBorder  = Color(0xFFD1D5DB); // subtle border
+  static const Color lBg      = Color(0xFFD9DCE1); // light grey canvas
+  static const Color lPanel   = Color(0xFFE8EAED); // white card / AppBar
+  static const Color lPanel2  = Color(0xFFDDE0E5); // input fill / gradient end
+  static const Color lBorder  = Color(0xFFBCC1C9); // subtle border
 
   static const Color lTextPrimary = Color(0xFF1A1F2E); // near-black text
-  static const Color lTextMuted   = Color(0xFF6B7280); // medium grey hint
+  static const Color lTextMuted   = Color(0xFF4F5662); // medium grey hint
 
   // Resting card: very light teal tint instead of dark teal
-  static const Color lRestCardBg     = Color(0xFFE6F4F2);
-  static const Color lRestCardBorder = Color(0xFFB2DFDB);
+  static const Color lRestCardBg     = Color(0xFFD5E8E4);
+  static const Color lRestCardBorder = Color(0xFFA3D0CA);
 
   static ThemeData get lightThemeData => ThemeData(
         useMaterial3: true,
@@ -222,6 +222,8 @@ class AppTheme {
         ),
         elevatedButtonTheme: ElevatedButtonThemeData(
           style: ElevatedButton.styleFrom(
+            // Without this, unstyled buttons are pale with white text.
+            backgroundColor: accent,
             foregroundColor: Colors.white,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(12),

@@ -99,20 +99,20 @@ class AppState extends ChangeNotifier {
 
   void _loadSamplePlayers() {
     _allPlayers = [
-      Player(id: '1', name: 'PV Sindhu', type: 'full'),
-      Player(id: '2', name: 'Lakshya Sen', type: 'full'),
-      Player(id: '3', name: 'Shi Yuqi', type: 'casual'),
-      Player(id: '4', name: 'Anders Antonsen', type: 'full'),
-      Player(id: '5', name: 'Kunlavut Vitidsarn', type: 'full', pairNum: 1),
-      Player(id: '6', name: 'Li Shifeng', type: 'full', pairNum: 1),
-      Player(id: '7', name: 'Chou Tien chen', type: 'casual', pairNum: 2),
-      Player(id: '8', name: 'Jonatan Christie', type: 'casual', pairNum: 2),
-      Player(id: '9', name: 'Alex Lanier', type: 'full'),
-      Player(id: '10', name: 'Christo Popov', type: 'full'),
-      Player(id: '11', name: 'Loh Kean Yew', type: 'full'),
-      Player(id: '12', name: 'Weng Hongyang', type: 'casual'),
-      Player(id: '13', name: 'Saina Nehwal', type: 'casual'),
-      Player(id: '14', name: 'Satheesh K', type: 'full'),
+      Player(id: '1', name: 'Player Amber', type: 'full'),
+      Player(id: '2', name: 'Player Blue', type: 'full'),
+      Player(id: '3', name: 'Player Coral', type: 'casual'),
+      Player(id: '4', name: 'Player Denim', type: 'full'),
+      Player(id: '5', name: 'Player Emerald', type: 'full', pairNum: 1),
+      Player(id: '6', name: 'Player Fern', type: 'full', pairNum: 1),
+      Player(id: '7', name: 'Player Gold', type: 'casual', pairNum: 2),
+      Player(id: '8', name: 'Player Hazel', type: 'casual', pairNum: 2),
+      Player(id: '9', name: 'Player Indigo', type: 'full'),
+      Player(id: '10', name: 'Player Jade', type: 'full'),
+      Player(id: '11', name: 'Player Kiwi', type: 'full'),
+      Player(id: '12', name: 'Player Lime', type: 'casual'),
+      Player(id: '13', name: 'Player Maroon', type: 'casual'),
+      Player(id: '14', name: 'Player Navy', type: 'full'),
     ];
   }
 
@@ -325,13 +325,22 @@ class AppState extends ChangeNotifier {
     _breakTimeRemaining = _breakDuration;
     notifyListeners();
 
-    if (_selectedPlayers.length >= 4) {
-      _currentRound++;
+    // Record the round that has just been played, before assigning the next.
+    // Assignments that are never timed to the end are not recorded.
+    if (_courtAssignments.isNotEmpty) {
       try {
-        autoAssignCourts();
         await _saveMatchToHistory();
       } catch (e) {
-        // ignore
+        debugPrint('Could not save round: $e');
+      }
+      _currentRound++;
+    }
+
+    if (_selectedPlayers.length >= 4) {
+      try {
+        autoAssignCourts();
+      } catch (e) {
+        debugPrint('Auto assign failed: $e');
       }
     }
 
@@ -531,6 +540,16 @@ class AppState extends ChangeNotifier {
     sb4.writeln('defaultCourtHire,${rs.defaultCourtHire}');
     result['report_settings.csv'] = sb4.toString();
 
+    // Report inputs by date
+    const fields = ReportManager.inputFields;
+    final sb6 = StringBuffer()..writeln('date,${fields.join(',')}');
+    final inputs = await ReportManager.loadInputs();
+    for (final e in inputs.entries) {
+      final values = fields.map((f) => _csvEsc('${e.value[f] ?? ''}'));
+      sb6.writeln('${e.key},${values.join(',')}');
+    }
+    result['report_inputs.csv'] = sb6.toString();
+
     // 5. Other prefs (install_id, license details excluded for security)
     final sb5 = StringBuffer();
     sb5.writeln('key,value');
@@ -644,6 +663,24 @@ class AppState extends ChangeNotifier {
         log.add('Report settings: imported');
       } catch (e) {
         log.add('Report settings: ERROR – $e');
+      }
+    }
+
+    if (files.containsKey('report_inputs.csv')) {
+      try {
+        const fields = ReportManager.inputFields;
+        final all = <String, dynamic>{};
+        for (final row in _parseCsv(files['report_inputs.csv']!)) {
+          if (row.length <= fields.length) continue;
+          all[row[0]] = {
+            for (var i = 0; i < fields.length; i++)
+              if (row[i + 1].isNotEmpty) fields[i]: row[i + 1]
+          };
+        }
+        await ReportManager.saveAllInputs(all);
+        log.add('Report inputs: imported ${all.length} date(s)');
+      } catch (e) {
+        log.add('Report inputs: ERROR – $e');
       }
     }
 
