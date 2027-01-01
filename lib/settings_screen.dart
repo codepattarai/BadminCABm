@@ -8,19 +8,17 @@
 //   4. Controls         – Test Sound, Reset Rest Order, Delete History,
 //                         Import Data, Export All Data
 
-import 'dart:io';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
-import 'package:path_provider/path_provider.dart';
-import 'package:share_plus/share_plus.dart';
 import 'package:file_picker/file_picker.dart';
 import 'app_state.dart';
 import 'license_manager.dart';
 import 'license_screen.dart';
 import 'app_theme.dart';
+import 'file_export.dart';
 import 'club_profile.dart';
 
 
@@ -110,24 +108,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
     try {
       final appState = Provider.of<AppState>(context, listen: false);
       final files = await appState.exportAllData();
-      final dir = await getApplicationDocumentsDirectory();
       final dateStr = DateFormat('yyyyMMdd_HHmm').format(DateTime.now());
-      final exportDir = Directory('${dir.path}/BadminCAB_Export_$dateStr');
-      await exportDir.create(recursive: true);
-      final xFiles = <XFile>[];
-      for (final entry in files.entries) {
-        final file = File('${exportDir.path}/${entry.key}');
-        await file.writeAsString(entry.value);
-        xFiles.add(XFile(file.path));
-      }
-      await SharePlus.instance.share(ShareParams(
-        files: xFiles,
-        subject: 'BadminCAB Data Export $dateStr',
-        text: 'BadminCAB full data export – ${xFiles.length} files',
-      ));
-      if (mounted) {
+      final done = await exportFiles(files,
+          subject: 'BadminCAB Data Export $dateStr');
+      if (done && mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text('Exported ${xFiles.length} file(s) successfully'),
+          content: Text('Exported ${files.length} file(s) successfully'),
           backgroundColor: AppTheme.accent,
         ));
       }

@@ -36,6 +36,9 @@ call flutter pub get || goto fail
 rem No TRIAL_MINUTES here, so the release uses the normal trial length.
 call flutter build appbundle --release || goto fail
 call flutter build apk --release || goto fail
+rem The following are for windows release
+call flutter build windows --release || goto fail
+call Compress-Archive -Path build\windows\x64\runner\Release\* -DestinationPath ..\releases\BadminCAB-Windows-20.27.10.zip -Force || goto fail
 
 if not exist ..\releases mkdir ..\releases
 rem copy treats + as "join files", so use _ in file names.

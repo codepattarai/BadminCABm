@@ -1,1 +1,1 @@
-20.27.10: Commit before Windows app changes.
+20.27.10: Windows version included in build, fixed sharing issue on windows app. 

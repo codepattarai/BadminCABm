@@ -1,16 +1,14 @@
 // lib/club_profile.dart
 import 'dart:convert';
-import 'dart:io';
 import 'dart:math';
 import 'package:crypto/crypto.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
-import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'app_state.dart';
+import 'file_export.dart';
 
 /// The active club lives in the normal app storage. Each club also has a
 /// snapshot here, which can be shared as a single .bcab (JSON) file.
@@ -110,10 +108,10 @@ class ClubStore {
     await snapshot(app);
     final club = (await load())[id];
     final name = '${club['name']}'.replaceAll(RegExp(r'[^A-Za-z0-9 _-]'), '_');
-    final file = File('${(await getTemporaryDirectory()).path}/$name.bcab');
-    await file.writeAsString(
-        jsonEncode({'format': 'badmincab-club', 'version': 1, ...club}));
-    await SharePlus.instance.share(ShareParams(files: [XFile(file.path)]));
+    await exportFiles({
+      '$name.bcab':
+          jsonEncode({'format': 'badmincab-club', 'version': 1, ...club}),
+    });
   }
 
   static Future<void> importFile(BuildContext context) async {
@@ -327,7 +325,7 @@ class _ClubScreenState extends State<ClubScreen> {
                 }),
                 itemBuilder: (_) => [
                   const PopupMenuItem(
-                      value: 'share', child: Text('Share club file')),
+                      value: 'share', child: Text('Export club file')),
                   if (e.key != _active && e.key != ClubStore.defaultId)
                     const PopupMenuItem(value: 'delete', child: Text('Delete')),
                 ],

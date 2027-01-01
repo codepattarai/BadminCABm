@@ -1,14 +1,12 @@
 // lib/license_screen.dart
 import 'dart:async';
-import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:in_app_purchase/in_app_purchase.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
-import 'package:share_plus/share_plus.dart';
 import 'app_state.dart';
 import 'app_theme.dart';
+import 'file_export.dart';
 import 'license_config.dart';
 import 'license_manager.dart';
 
@@ -91,15 +89,7 @@ class _LicenseScreenState extends State<LicenseScreen> {
   Future<void> _export() async {
     try {
       final files = await context.read<AppState>().exportAllData();
-      final dir = await getTemporaryDirectory();
-      final xFiles = <XFile>[];
-      for (final entry in files.entries) {
-        final file = File('${dir.path}/${entry.key}');
-        await file.writeAsString(entry.value);
-        xFiles.add(XFile(file.path));
-      }
-      await SharePlus.instance
-          .share(ShareParams(files: xFiles, subject: 'BadminCAB data'));
+      await exportFiles(files, subject: 'BadminCAB data');
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context)
