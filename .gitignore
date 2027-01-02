@@ -59,3 +59,7 @@ android/key.properties
 **/flutter/ephemeral/
 flutter_*.png
 trial_result.png
+.dart_tool/
+.flutter-plugins*
+android/.gradle/
+android/local.properties

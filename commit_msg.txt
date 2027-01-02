@@ -1,1 +1,0 @@
-20.27.10: Reports layout, feedback fixes and Windows licensing
