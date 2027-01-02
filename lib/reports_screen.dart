@@ -170,74 +170,89 @@ class _ReportsScreenState extends State<ReportsScreen> {
       ),
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
-          : SingleChildScrollView(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  _buildDateSelector(),
-                  const SizedBox(height: 20),
-                  if (showNoData)
-                    _buildNoDataCard()
-                  else ...[
-                    _buildInputSection(),
-                    const SizedBox(height: 20),
-                    _buildStatsGrid(),
-                    const SizedBox(height: 20),
-                    _buildFinancialSummary(),
-                    const SizedBox(height: 20),
-                    _buildPlayerCosts(),
-                  ],
-                ],
-              ),
+          : LayoutBuilder(
+              builder: (context, box) {
+                // Landscape tablets, TVs and desktop windows.
+                final wide = box.maxWidth >= 700;
+                const gap = SizedBox(height: 10);
+                return SingleChildScrollView(
+                  padding: const EdgeInsets.all(12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      // Date and statistics: one row wide, two rows narrow.
+                      if (showNoData) ...[
+                        _buildDateSelector(),
+                        gap,
+                        _buildNoDataCard(),
+                      ] else ...[
+                        if (wide)
+                          Row(children: [
+                            Expanded(flex: 2, child: _buildDateSelector()),
+                            const SizedBox(width: 10),
+                            Expanded(flex: 3, child: _buildStatsRow()),
+                          ])
+                        else ...[
+                          _buildDateSelector(),
+                          gap,
+                          _buildStatsRow(),
+                        ],
+                        gap,
+                        _buildInputSection(),
+                        gap,
+                        _buildFinancialSummary(),
+                        gap,
+                        _buildPlayerCosts(),
+                      ],
+                    ],
+                  ),
+                );
+              },
             ),
     );
   }
 
+  Future<void> _pickDate() async {
+    final date = await showDatePicker(
+      context: context,
+      initialDate: _selectedDate,
+      firstDate: DateTime(2020),
+      lastDate: DateTime.now(),
+    );
+    if (date != null) {
+      _selectedDate = date;
+      await _applyDate();
+      await _loadReport();
+    }
+  }
+
+  static const double _topHeight = 56;
+
   Widget _buildDateSelector() {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text('Select Date',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-            const SizedBox(height: 12),
-            InkWell(
-              onTap: () async {
-                final date = await showDatePicker(
-                  context: context,
-                  initialDate: _selectedDate,
-                  firstDate: DateTime(2020),
-                  lastDate: DateTime.now(),
-                );
-                if (date != null) {
-                  _selectedDate = date;
-                  await _applyDate();
-                  await _loadReport();
-                }
-              },
-              child: Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  border: Border.all(color: Colors.grey),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Row(
-                  children: [
-                    const Icon(Icons.calendar_today,
-                        color: AppTheme.accent),
-                    const SizedBox(width: 12),
-                    Text(
-                      DateFormat('EEEE, MMMM d, yyyy').format(_selectedDate),
-                      style: const TextStyle(fontSize: 16),
-                    ),
-                  ],
+    return SizedBox(
+      height: _topHeight,
+      child: Card(
+        margin: EdgeInsets.zero,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(16),
+          onTap: _pickDate,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: Row(children: [
+              const Icon(Icons.calendar_today,
+                  size: 20, color: AppTheme.accent),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  DateFormat('EEE, d MMM yyyy').format(_selectedDate),
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                      fontSize: 15, fontWeight: FontWeight.w600),
                 ),
               ),
-            ),
-          ],
+              const Icon(Icons.arrow_drop_down),
+            ]),
+          ),
         ),
       ),
     );
@@ -246,185 +261,116 @@ class _ReportsScreenState extends State<ReportsScreen> {
   Widget _buildNoDataCard() {
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(40),
+        padding: const EdgeInsets.all(32),
         child: Column(
           children: [
-            const Icon(Icons.info_outline, size: 64, color: Colors.grey),
-            const SizedBox(height: 16),
+            const Icon(Icons.info_outline, size: 48, color: Colors.grey),
+            const SizedBox(height: 12),
             Text(
               'No matches found for ${DateFormat('MMM d, yyyy').format(_selectedDate)}',
               style: const TextStyle(fontSize: 16, color: Colors.grey),
               textAlign: TextAlign.center,
             ),
-            const SizedBox(height: 8),
-            const Text(
-              'Play some matches and they will appear here',
-              style: TextStyle(fontSize: 14, color: Colors.grey),
-              textAlign: TextAlign.center,
-            ),
           ],
         ),
       ),
+    );
+  }
+
+  Widget _field(TextEditingController controller, String label) {
+    return TextField(
+      controller: controller,
+      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+      decoration: InputDecoration(labelText: label, isDense: true),
+      onChanged: (_) => _edited(),
     );
   }
 
   Widget _buildInputSection() {
+    final fields = <Widget>[
+      _field(_courtHireController, 'Court hire (\$)'),
+      _field(_shuttlesUsedController, 'Shuttles used'),
+      _field(_shuttleCostController, 'Per shuttle (\$)'),
+      _field(_otherExpensesController, 'Other costs (\$)'),
+      DropdownButtonFormField<String>(
+        key: ValueKey(_casualChargeType),
+        value: _casualChargeType,
+        isExpanded: true,
+        decoration:
+            const InputDecoration(labelText: 'Casual charging', isDense: true),
+        items: const [
+          DropdownMenuItem(value: 'fixed', child: Text('Fixed')),
+          DropdownMenuItem(value: 'split', child: Text('Split')),
+        ],
+        onChanged: (v) {
+          if (v != null) {
+            setState(() => _casualChargeType = v);
+            _edited();
+          }
+        },
+      ),
+      _casualChargeType == 'fixed'
+          ? _field(_casualChargeController, 'Casual fee (\$)')
+          : const SizedBox.shrink(),
+    ];
+
     return Card(
+      margin: EdgeInsets.zero,
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const Text('Session Costs',
-                style:
-                    TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-            const SizedBox(height: 16),
-            TextField(
-              controller: _courtHireController,
-              keyboardType:
-                  const TextInputType.numberWithOptions(decimal: true),
-              decoration: const InputDecoration(
-                labelText: 'Court Hire Fee (\$)',
-                border: OutlineInputBorder(),
-                prefixIcon: Icon(Icons.sports_tennis),
-              ),
-              onChanged: (_) => _edited(),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: _shuttlesUsedController,
-              keyboardType: TextInputType.number,
-              decoration: const InputDecoration(
-                labelText: 'Shuttles Used',
-                border: OutlineInputBorder(),
-                prefixIcon: Icon(Icons.sports),
-              ),
-              onChanged: (_) => _edited(),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: _shuttleCostController,
-              keyboardType:
-                  const TextInputType.numberWithOptions(decimal: true),
-              decoration: const InputDecoration(
-                labelText: 'Shuttle Cost per Unit (\$)',
-                border: OutlineInputBorder(),
-                prefixIcon: Icon(Icons.attach_money),
-              ),
-              onChanged: (_) => _edited(),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: _otherExpensesController,
-              keyboardType:
-                  const TextInputType.numberWithOptions(decimal: true),
-              decoration: const InputDecoration(
-                labelText: 'Other Expenses (\$)',
-                border: OutlineInputBorder(),
-                prefixIcon: Icon(Icons.receipt),
-              ),
-              onChanged: (_) => _edited(),
-            ),
-            const SizedBox(height: 20),
-            const Text('Casual Player Charging',
-                style:
-                    TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-            const SizedBox(height: 12),
-            DropdownButtonFormField<String>(
-              key: ValueKey(_casualChargeType),
-              value: _casualChargeType,
-              decoration: const InputDecoration(
-                  labelText: 'Charge Type',
-                  border: OutlineInputBorder()),
-              items: const [
-                DropdownMenuItem(
-                    value: 'fixed', child: Text('Fixed Charge')),
-                DropdownMenuItem(
-                    value: 'split',
-                    child: Text('Split Equally with Full Members')),
-              ],
-              onChanged: (v) {
-                if (v != null) {
-                  setState(() => _casualChargeType = v);
-                  _edited();
-                }
-              },
-            ),
-            if (_casualChargeType == 'fixed') ...[
-              const SizedBox(height: 12),
-              TextField(
-                controller: _casualChargeController,
-                keyboardType:
-                    const TextInputType.numberWithOptions(decimal: true),
-                decoration: const InputDecoration(
-                  labelText: 'Casual Charge per Session (\$)',
-                  border: OutlineInputBorder(),
-                  prefixIcon: Icon(Icons.person),
-                ),
-                onChanged: (_) => _edited(),
-              ),
-            ],
-            const SizedBox(height: 16),
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton.icon(
-                onPressed: _loadReport,
-                icon: const Icon(Icons.refresh),
-                label: const Text('Recalculate'),
-                style: ElevatedButton.styleFrom(
-                  padding: const EdgeInsets.all(16),
-                  backgroundColor: AppTheme.accent,
-                  foregroundColor: Colors.white,
-                ),
-              ),
-            ),
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 10),
+            LayoutBuilder(builder: (context, box) {
+              // 6 in a row when there is room, else 3, or 2 on phones.
+              final columns = box.maxWidth >= 850
+                  ? 6
+                  : (box.maxWidth >= 600 ? 3 : 2);
+              final width = (box.maxWidth - 8 * (columns - 1)) / columns;
+              return Wrap(
+                spacing: 8,
+                runSpacing: 10,
+                children: [
+                  for (final field in fields)
+                    SizedBox(width: width, child: field),
+                ],
+              );
+            }),
           ],
         ),
       ),
     );
   }
 
-  Widget _buildStatsGrid() {
+  Widget _buildStatsRow() {
     if (_report == null) return const SizedBox.shrink();
     final r = _report!;
-    return GridView.count(
-      crossAxisCount: 2,
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      mainAxisSpacing: 12,
-      crossAxisSpacing: 12,
-      children: [
-        _buildStatCard('Total Rounds', r.totalRounds.toString(),
-            AppTheme.rep1),
-        _buildStatCard(
-            'Total Matches', r.totalMatches.toString(), AppTheme.rep2),
-        _buildStatCard(
-            'Total Players', r.totalPlayers.toString(), AppTheme.rep3),
-        _buildStatCard(
-            'Shuttles Used', r.shuttlesUsed.toString(), AppTheme.rep4),
-      ],
-    );
+    return Row(children: [
+      _buildStatTile('Rounds', r.totalRounds, AppTheme.rep1),
+      _buildStatTile('Matches', r.totalMatches, AppTheme.rep2),
+      _buildStatTile('Players', r.totalPlayers, AppTheme.rep3),
+      _buildStatTile('Shuttles', r.shuttlesUsed, AppTheme.rep4),
+    ]);
   }
 
-  Widget _buildStatCard(String label, String value, Color color) {
-    return Card(
-      color: color,
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Text(value,
-                style: const TextStyle(
-                    fontSize: 36,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.white)),
-            const SizedBox(height: 8),
-            Text(label,
-                style: const TextStyle(fontSize: 14, color: Colors.white70),
-                textAlign: TextAlign.center),
-          ],
-        ),
+  Widget _buildStatTile(String label, int value, Color color) {
+    // Dark text on the yellow tile keeps it readable.
+    final text = color == AppTheme.rep4 ? Colors.black87 : Colors.white;
+    return Expanded(
+      child: Container(
+        height: _topHeight,
+        margin: const EdgeInsets.symmetric(horizontal: 3),
+        decoration: BoxDecoration(
+            color: color, borderRadius: BorderRadius.circular(10)),
+        child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+          Text('$value',
+              style: TextStyle(
+                  fontSize: 20, fontWeight: FontWeight.bold, color: text)),
+          Text(label, style: TextStyle(fontSize: 11, color: text)),
+        ]),
       ),
     );
   }
@@ -436,50 +382,54 @@ class _ReportsScreenState extends State<ReportsScreen> {
     final full = r.playerCosts.where((p) => p.type == 'full').toList();
     final casualTotal = casual.fold<double>(0, (s, p) => s + p.cost);
     final fullTotal = full.fold<double>(0, (s, p) => s + p.cost);
-    final totalCollected =
-        r.playerCosts.fold<double>(0, (s, p) => s + p.cost);
+    String money(double v) => '\$${v.toStringAsFixed(2)}';
 
-    final cardBg = Theme.of(context).cardTheme.color ?? Theme.of(context).colorScheme.surface;
+    final costs = Column(children: [
+      _buildSummaryRow('Court Hire', money(r.courtHire)),
+      _buildSummaryRow('Shuttles Cost', money(r.totalShuttleCost)),
+      _buildSummaryRow('Other Expenses', money(r.otherExpenses)),
+      _buildSummaryRow('Total Base Cost', money(r.totalBaseCost), bold: true),
+    ]);
+    final collected = Column(children: [
+      _buildSummaryRow('Charge Model',
+          r.chargeType == CasualChargeType.fixed ? 'Fixed' : 'Equal Split'),
+      _buildSummaryRow('Casual (${casual.length})', money(casualTotal)),
+      _buildSummaryRow('Full Members (${full.length})', money(fullTotal)),
+      _buildSummaryRow('Total Collected', money(casualTotal + fullTotal),
+          bold: true),
+    ]);
+
     return Card(
-      color: cardBg,
+      margin: EdgeInsets.zero,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
-        side: const BorderSide(color: AppTheme.accent, width: 1),
+        side: const BorderSide(color: AppTheme.accent),
       ),
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(12),
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             const Text('Financial Summary',
                 style: TextStyle(
-                    fontSize: 18,
+                    fontSize: 16,
                     fontWeight: FontWeight.bold,
                     color: AppTheme.accent)),
-            Divider(height: 24, color: Theme.of(context).dividerColor),
-            _buildSummaryRow('Charge Model',
-                r.chargeType == CasualChargeType.fixed
-                    ? 'Fixed Charge'
-                    : 'Equal Split'),
-            _buildSummaryRow(
-                'Court Hire', '\$${r.courtHire.toStringAsFixed(2)}'),
-            _buildSummaryRow('Shuttles Cost',
-                '\$${r.totalShuttleCost.toStringAsFixed(2)}'),
-            _buildSummaryRow('Other Expenses',
-                '\$${r.otherExpenses.toStringAsFixed(2)}'),
-            Divider(height: 24, color: Theme.of(context).dividerColor),
-            _buildSummaryRow('Total Base Cost',
-                '\$${r.totalBaseCost.toStringAsFixed(2)}',
-                bold: true),
-            _buildSummaryRow(
-                'Casual Contribution (${casual.length})',
-                '\$${casualTotal.toStringAsFixed(2)}'),
-            _buildSummaryRow('Full Member Split (${full.length})',
-                '\$${fullTotal.toStringAsFixed(2)}'),
-            Divider(height: 24, color: Theme.of(context).dividerColor),
-            _buildSummaryRow(
-                'Total Collected', '\$${totalCollected.toStringAsFixed(2)}',
-                bold: true, fontSize: 18),
+            const SizedBox(height: 6),
+            LayoutBuilder(builder: (context, box) {
+              if (box.maxWidth < 600) {
+                return Column(
+                    children: [costs, const Divider(height: 12), collected]);
+              }
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(child: costs),
+                  const SizedBox(width: 32),
+                  Expanded(child: collected),
+                ],
+              );
+            }),
           ],
         ),
       ),
@@ -489,7 +439,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
   Widget _buildSummaryRow(String label, String value,
       {bool bold = false, double fontSize = 14}) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6),
+      padding: const EdgeInsets.symmetric(vertical: 3),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
@@ -516,59 +466,68 @@ class _ReportsScreenState extends State<ReportsScreen> {
     }
     final players = [..._report!.playerCosts]
       ..sort((a, b) => a.name.compareTo(b.name));
+    final dark = Theme.of(context).brightness == Brightness.dark;
     return Card(
+      margin: EdgeInsets.zero,
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const Text('Player Costs',
-                style:
-                    TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-            const SizedBox(height: 12),
-            ListView.builder(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              itemCount: players.length,
-              itemBuilder: (context, index) {
-                final p = players[index];
-                return Card(
-                  margin: const EdgeInsets.only(bottom: 8),
-                  color: p.type == 'full'
-                      ? (Theme.of(context).brightness == Brightness.dark
-                          ? const Color(0xFF1A2744)
-                          : const Color(0xFFDAE3F3))   // light blue tint
-                      : (Theme.of(context).brightness == Brightness.dark
-                          ? const Color(0xFF1A2A20)
-                          : const Color(0xFFD9E8DB)),  // light green tint
-                  child: ListTile(
-                    title: Text(p.name,
-                        style: TextStyle(
-                            fontWeight: FontWeight.bold,
-                            color: Theme.of(context).colorScheme.onSurface)),
-                    subtitle: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('Type: ${p.type.toUpperCase()}',
-                            style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6))),
-                        Text('Sessions: ${p.sessions}',
-                            style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6))),
-                        Text(
-                            'Shuttle Share: \$${p.shuttleShare.toStringAsFixed(2)}',
-                            style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6))),
-                      ],
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 8),
+            LayoutBuilder(builder: (context, box) {
+              final columns = (box.maxWidth / 300).floor().clamp(1, 3);
+              final width = (box.maxWidth - 8 * (columns - 1)) / columns;
+              return Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final p in players)
+                    Container(
+                      width: width,
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 8),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(10),
+                        color: p.type == 'full'
+                            ? (dark
+                                ? const Color(0xFF1A2744)
+                                : const Color(0xFFDAE3F3))
+                            : (dark
+                                ? const Color(0xFF1A2A20)
+                                : const Color(0xFFD9E8DB)),
+                      ),
+                      child: Row(children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(p.name,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                      fontWeight: FontWeight.bold)),
+                              Text(
+                                '${p.type.toUpperCase()} · '
+                                'Sessions: ${p.sessions} · '
+                                'Shuttle: \$${p.shuttleShare.toStringAsFixed(2)}',
+                                style: const TextStyle(fontSize: 11),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Text('\$${p.cost.toStringAsFixed(2)}',
+                            style: const TextStyle(
+                                fontSize: 17,
+                                fontWeight: FontWeight.bold,
+                                color: AppTheme.accent)),
+                      ]),
                     ),
-                    trailing: Text(
-                      '\$${p.cost.toStringAsFixed(2)}',
-                      style: const TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.bold,
-                          color: AppTheme.accent),
-                    ),
-                  ),
-                );
-              },
-            ),
+                ],
+              );
+            }),
           ],
         ),
       ),

@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 import 'package:in_app_purchase/in_app_purchase.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'license_config.dart';
+import 'windows_license.dart';
 
 class LicenseManager extends ChangeNotifier {
   static final LicenseManager _instance = LicenseManager._();
@@ -20,6 +21,7 @@ class LicenseManager extends ChangeNotifier {
   static const _pLast = 'lic2_last';
   static const _pNumber = 'lic2_number';
   static const _pPro = 'lic2_pro';
+  static const _pWinKey = 'win_key';
   late SharedPreferences _prefs;
   String _deviceId = '';
   int? _start;
@@ -51,14 +53,6 @@ class LicenseManager extends ChangeNotifier {
   bool get isActive => isPro || trialLeft > Duration.zero;
 
   Future<void> _load() async {
-    // Windows builds are licensed separately.
-    if (Platform.isWindows) {
-      await Future<void>.value(); // notify after the caller finishes
-      isPro = true;
-      ready = true;
-      notifyListeners();
-      return;
-    }
     try {
       _prefs = await SharedPreferences.getInstance();
       _deviceId = await _readDeviceId();
@@ -67,11 +61,18 @@ class LicenseManager extends ChangeNotifier {
       _number = _prefs.getInt(_pNumber);
       // Tied to this phone, so a restored backup can't unlock another one.
       isPro = _prefs.getString(_pPro) == _deviceId;
+      // Windows has no Play Billing: only a signed key unlocks it.
+      if (Platform.isWindows) {
+        isPro = await WindowsLicense.isValid(
+            _deviceId, _prefs.getString(_pWinKey));
+      }
 
-      InAppPurchase.instance.purchaseStream.listen(
-        _onPurchases,
-        onError: (Object e) => debugPrint('Purchase stream error: $e'),
-      );
+      if (!Platform.isWindows) {
+        InAppPurchase.instance.purchaseStream.listen(
+          _onPurchases,
+          onError: (Object e) => debugPrint('Purchase stream error: $e'),
+        );
+      }
 
       // Fresh install: ask the server first, so a reinstall stays expired.
       if (_start == null) {
@@ -83,7 +84,7 @@ class LicenseManager extends ChangeNotifier {
         _start = _now; // offline: provisional, corrected on the next sync
         await _prefs.setInt(_pStart, _start!);
       }
-      if (!isPro) unawaited(restore());
+      if (!isPro && !Platform.isWindows) unawaited(restore());
     } catch (e) {
       debugPrint('License load failed: $e');
     }
@@ -94,7 +95,9 @@ class LicenseManager extends ChangeNotifier {
   Future<String> _readDeviceId() async {
     String? raw;
     try {
-      raw = await _channel.invokeMethod<String>('androidId');
+      raw = Platform.isWindows
+          ? await WindowsLicense.machineId()
+          : await _channel.invokeMethod<String>('androidId');
     } catch (e) {
       debugPrint('No Android ID: $e');
     }
@@ -111,7 +114,6 @@ class LicenseManager extends ChangeNotifier {
 
   /// Registers this phone and reads back its trial start and install number.
   Future<bool> sync() async {
-    if (Platform.isWindows) return false;
     final client = HttpClient()..connectionTimeout = const Duration(seconds: 5);
     try {
       Future<String> send() async {
@@ -148,7 +150,7 @@ class LicenseManager extends ChangeNotifier {
 
   /// Remembers the latest time seen.
   Future<void> tick() async {
-    if (!ready || Platform.isWindows) return;
+    if (!ready) return;
     _last = _now;
     await _prefs.setInt(_pLast, _last);
   }
@@ -170,6 +172,7 @@ class LicenseManager extends ChangeNotifier {
   Future<ProductDetails?> offer() async {
     try {
       await init();
+      if (Platform.isWindows) return null;
       if (!await InAppPurchase.instance.isAvailable()) return null;
       final res = await InAppPurchase.instance
           .queryProductDetails({LicenseConfig.regularProduct});
@@ -178,6 +181,23 @@ class LicenseManager extends ChangeNotifier {
       debugPrint('Product query failed: $e');
       return null;
     }
+  }
+
+  /// Windows: the code the customer sends to get a key.
+  String get windowsCode =>
+      _deviceId.isEmpty ? '' : WindowsLicense.code(_deviceId);
+
+  /// Windows: unlock with a licence key.
+  Future<void> activate(String input) async {
+    final key = input.replaceAll(RegExp(r'\s'), '');
+    if (await WindowsLicense.isValid(_deviceId, key)) {
+      await _prefs.setString(_pWinKey, key);
+      isPro = true;
+      message = null;
+    } else {
+      message = 'That key is not valid for this computer.';
+    }
+    notifyListeners();
   }
 
   Future<void> buy(ProductDetails product) async {

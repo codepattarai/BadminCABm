@@ -4,6 +4,7 @@
 //
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'app_state.dart';
 import 'dashboard_screen.dart';
@@ -16,6 +17,9 @@ import 'club_profile.dart';
 import 'screen_fit.dart';
 
 void main() {
+  WidgetsFlutterBinding.ensureInitialized();
+  // Hides the Android system bars; a swipe shows them. No effect on Windows.
+  SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
   runApp(const BadminCABApp());
 }
 
@@ -63,9 +67,14 @@ class _MainScreenState extends State<MainScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // select: rebuild only when this changes, not on every timer tick.
+    final timing = context
+        .select<AppState, bool>((a) => a.isTimerRunning || a.isInBreak);
+    final hideMenu = timing && _currentIndex == 0;
+
     return Scaffold(
       body: _screens[_currentIndex],
-      bottomNavigationBar: BottomNavigationBar(
+      bottomNavigationBar: hideMenu ? null : BottomNavigationBar(
         currentIndex: _currentIndex,
         onTap: (index) async {
           // Leaving the Dashboard needs the club PIN.

@@ -1,7 +1,9 @@
 // lib/license_screen.dart
 import 'dart:async';
+import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:in_app_purchase/in_app_purchase.dart';
 import 'package:provider/provider.dart';
 import 'app_state.dart';
@@ -79,6 +81,13 @@ class LicenseScreen extends StatefulWidget {
 class _LicenseScreenState extends State<LicenseScreen> {
   final _lm = LicenseManager();
   late Future<ProductDetails?> _offer;
+  final _keyController = TextEditingController();
+
+  @override
+  void dispose() {
+    _keyController.dispose();
+    super.dispose();
+  }
 
   @override
   void initState() {
@@ -114,23 +123,25 @@ class _LicenseScreenState extends State<LicenseScreen> {
             Text(
               _lm.isPro
                   ? 'Thank you for supporting BadminCAB.'
-                  : 'Unlock all features with a one-time purchase.',
+                  : Platform.isWindows
+                      ? 'Unlock this computer with a licence key.'
+                      : 'Unlock all features with a one-time purchase.',
               textAlign: TextAlign.center,
               style: const TextStyle(color: AppTheme.textMuted),
             ),
             const SizedBox(height: 24),
-            if (!_lm.isPro) _buildBuy(),
+            if (!_lm.isPro) Platform.isWindows ? _buildKeyEntry() : _buildBuy(),
             if (_lm.message != null) ...[
               const SizedBox(height: 12),
               Text(_lm.message!, textAlign: TextAlign.center),
             ],
             const SizedBox(height: 12),
-            if (!_lm.isPro)
+            if (!_lm.isPro && !Platform.isWindows)
               TextButton(
                   onPressed: _lm.restore,
                   child: const Text('Restore purchase')),
             TextButton(onPressed: _export, child: const Text('Export my data')),
-            if (kDebugMode && !_lm.isPro) ...[
+            if (kDebugMode && !_lm.isPro && !Platform.isWindows) ...[
               const Divider(height: 32),
               Text(_lm.debugOfferInfo, textAlign: TextAlign.center),
               OutlinedButton(
@@ -141,6 +152,32 @@ class _LicenseScreenState extends State<LicenseScreen> {
         ),
       ),
     );
+  }
+
+  Widget _buildKeyEntry() {
+    return Column(children: [
+      const Text('Email this computer code to codepattarai@gmail.com:',
+          textAlign: TextAlign.center),
+      const SizedBox(height: 8),
+      SelectableText(_lm.windowsCode,
+          style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
+      TextButton.icon(
+        onPressed: () =>
+            Clipboard.setData(ClipboardData(text: _lm.windowsCode)),
+        icon: const Icon(Icons.copy),
+        label: const Text('Copy code'),
+      ),
+      const SizedBox(height: 12),
+      TextField(
+        controller: _keyController,
+        decoration: const InputDecoration(labelText: 'Licence key'),
+      ),
+      const SizedBox(height: 12),
+      ElevatedButton(
+        onPressed: () => _lm.activate(_keyController.text),
+        child: const Text('Activate'),
+      ),
+    ]);
   }
 
   Widget _buildBuy() {
